@@ -1,0 +1,25 @@
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+
+# Python virtual environments
+Backend/LensMarket/
+Backend/.venv/
+Backend/venv/
+
+# Django generated files
+Backend/media/
+Backend/staticfiles/
+
+# React / Node
+Frontend/node_modules/
+Frontend/dist/
+
+# IDE
+.vscode/

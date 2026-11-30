@@ -1,0 +1,731 @@
+openapi: 3.0.3
+info:
+  title: LensMarket Orders & Payments API
+  version: 0.1.0
+  description: >-
+    Planning contract for customer order history and detail, cancellation requests,
+    Razorpay payment attempts, payment verification and provider webhooks. Order
+    placement from cart is defined in the separate Checkout API. These endpoints
+    are not yet implemented or tested.
+servers:
+  - url: http://localhost:8000/api
+    description: Local development
+tags:
+  - name: Customer Orders
+    description: Customer-owned order history, details and cancellation requests
+  - name: Payments
+    description: Payment attempts and Razorpay Standard Checkout integration
+  - name: Payment Webhooks
+    description: Razorpay-to-LensMarket signed event receiver
+paths:
+  /orders/:
+    get:
+      tags: [Customer Orders]
+      summary: List the authenticated customer's orders
+      operationId: listCustomerOrders
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderStatusFilter'
+        - $ref: '#/components/parameters/PaymentStatusFilter'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paginated orders belonging to the authenticated customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}/:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      tags: [Customer Orders]
+      summary: Retrieve an owned order and purchase-time snapshots
+      operationId: retrieveCustomerOrder
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Order detail with shipping snapshot, item snapshots and status history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}/cancel-request/:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [Customer Orders]
+      summary: Submit a cancellation request for an eligible order
+      operationId: requestOrderCancellation
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+            example:
+              reason: I no longer need this item.
+      responses:
+        '202':
+          description: Cancellation request submitted for review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Order is not eligible for cancellation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}/payments/:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      tags: [Payments]
+      summary: List payment attempts for an owned order
+      operationId: listOrderPaymentAttempts
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Payment attempt history for the order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttemptList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}/payments/razorpay/create/:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [Payments]
+      summary: Create or retry a Razorpay payment attempt for an existing order
+      operationId: createRazorpayPaymentAttempt
+      description: >-
+        Uses the stored LensMarket order total and existing payment record. The same
+        idempotency key returns the same attempt; a new key may create a new payment
+        row only after a prior attempt failed and retry is permitted. Do not create
+        an attempt for a COD, cancelled, expired or already-paid order.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Provider order and payment attempt created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RazorpayCreateResponse'
+        '200':
+          description: Existing attempt returned for an idempotent repeat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RazorpayCreateResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Order is not payable, payment already completed, an attempt is in progress, or the key was reused with different input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Razorpay provider could not create or confirm an order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}/payments/razorpay/verify/:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      tags: [Payments]
+      summary: Verify Razorpay Checkout callback and reconcile captured payment
+      operationId: verifyRazorpayPayment
+      description: >-
+        Verifies the Checkout signature using the provider order ID stored on the
+        matching LensMarket payment attempt. Then verifies the provider payment
+        relationship, amount, INR currency and captured state before marking it
+        completed. An authorized but uncaptured payment remains pending.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RazorpayVerifyRequest'
+            example:
+              razorpay_order_id: order_RP_new456
+              razorpay_payment_id: pay_RP_abc123
+              razorpay_signature: checkout-signature-from-provider
+      responses:
+        '200':
+          description: Payment has been verified and reconciled as completed, or the same completed result was returned idempotently.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentVerifyResponse'
+        '202':
+          description: Signature is valid but provider reports authorization without capture; payment remains pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentVerifyResponse'
+        '400':
+          description: Invalid callback fields or invalid payment signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Provider identifiers do not match the owned order or another payment is already completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          description: Provider status could not be authoritatively reconciled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /payments/razorpay/webhook/:
+    post:
+      tags: [Payment Webhooks]
+      summary: Receive a signed Razorpay webhook event
+      operationId: receiveRazorpayWebhook
+      description: >-
+        Provider endpoint. No JWT is used. Verify X-Razorpay-Signature with HMAC-SHA256
+        over the untouched raw request body before JSON parsing. Deduplicate using
+        x-razorpay-event-id and durably persist the event before returning 2xx. Handle
+        duplicate and out-of-order events without downgrading completed payments.
+      security: []
+      parameters:
+        - name: X-Razorpay-Signature
+          in: header
+          required: true
+          description: HMAC-SHA256 signature generated with the configured Razorpay webhook secret and raw request body.
+          schema:
+            type: string
+        - name: x-razorpay-event-id
+          in: header
+          required: true
+          description: Unique Razorpay event identifier used for delivery deduplication.
+          schema:
+            type: string
+            maxLength: 150
+      requestBody:
+        required: true
+        description: Preserve the original raw bytes for signature verification before decoding/parsing this JSON payload.
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Razorpay event envelope. Provider payload schema varies by event type.
+              additionalProperties: true
+      responses:
+        '200':
+          description: Event was durably accepted or was already accepted as a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAck'
+        '400':
+          description: Invalid signature, missing event ID, malformed payload or unsupported content type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Verified event could not be durably stored; provider should retry delivery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    OrderStatusFilter:
+      name: status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/OrderStatus'
+    PaymentStatusFilter:
+      name: payment_status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/PaymentStatus'
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 48
+        default: 12
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID generated once per intentional payment-create operation and reused on network retries.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Invalid request data.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, invalid or expired customer access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Account is blocked or the authenticated role is not permitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Order is missing or does not belong to the authenticated customer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: PAYMENT_SIGNATURE_INVALID
+        message:
+          type: string
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    OrderStatus:
+      type: string
+      enum:
+        - pending_payment
+        - confirmed
+        - shipped
+        - out_for_delivery
+        - delivered
+        - cancellation_requested
+        - cancelled
+        - return_requested
+        - returned
+    PaymentStatus:
+      type: string
+      enum: [pending, completed, failed, partially_refunded, refunded]
+    PaymentMethod:
+      type: string
+      enum: [cod, razorpay]
+    Money:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      example: '185250.00'
+    OrderSummary:
+      type: object
+      required: [id, order_number, status, payment_status, payment_method, currency, subtotal, shipping_charge, discount_amount, total_amount, item_count, created_at]
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        order_number:
+          type: string
+          readOnly: true
+          maxLength: 40
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        payment_method:
+          $ref: '#/components/schemas/PaymentMethod'
+        currency:
+          type: string
+          enum: [INR]
+        subtotal:
+          $ref: '#/components/schemas/Money'
+        shipping_charge:
+          $ref: '#/components/schemas/Money'
+        discount_amount:
+          $ref: '#/components/schemas/Money'
+        total_amount:
+          $ref: '#/components/schemas/Money'
+        item_count:
+          type: integer
+          minimum: 1
+          description: Sum of order item quantities.
+        created_at:
+          type: string
+          format: date-time
+    OrderListResponse:
+      type: object
+      required: [count, next, previous, results]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+    ShippingAddressSnapshot:
+      type: object
+      required: [recipient_name, phone, address_line1, city, state, pincode]
+      properties:
+        recipient_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 20
+        address_line1:
+          type: string
+          maxLength: 255
+        address_line2:
+          type: string
+          nullable: true
+        landmark:
+          type: string
+          nullable: true
+          maxLength: 150
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        pincode:
+          type: string
+          maxLength: 10
+    OrderItemSnapshot:
+      type: object
+      required: [id, variant_id, product_name, variant_name, condition, sku, unit_price, quantity, line_total]
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+        product_name:
+          type: string
+          maxLength: 150
+        variant_name:
+          type: string
+          maxLength: 150
+        condition:
+          type: string
+          enum: [new, used, pre_owned]
+          description: Stored purchase-time condition value; reconcile ERD and Products API enum naming before migrations.
+        sku:
+          type: string
+          maxLength: 80
+        unit_price:
+          $ref: '#/components/schemas/Money'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          $ref: '#/components/schemas/Money'
+    OrderStatusHistoryEntry:
+      type: object
+      required: [id, new_status, created_at]
+      properties:
+        id:
+          type: integer
+        old_status:
+          allOf:
+            - $ref: '#/components/schemas/OrderStatus'
+          nullable: true
+        new_status:
+          $ref: '#/components/schemas/OrderStatus'
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required: [distance_km, shipping_address, items, status_history, updated_at]
+          properties:
+            distance_km:
+              type: string
+              nullable: true
+              pattern: '^\d+(\.\d{1,2})?$'
+            shipping_address:
+              $ref: '#/components/schemas/ShippingAddressSnapshot'
+            items:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/OrderItemSnapshot'
+            status_history:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrderStatusHistoryEntry'
+            updated_at:
+              type: string
+              format: date-time
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    CancelRequestResponse:
+      type: object
+      required: [order_id, order_number, status, message, requested_at]
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        status:
+          type: string
+          enum: [cancellation_requested]
+        message:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+    PaymentAttempt:
+      type: object
+      required: [id, method, status, amount, created_at]
+      properties:
+        id:
+          type: integer
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        amount:
+          $ref: '#/components/schemas/Money'
+        provider_order_id:
+          type: string
+          nullable: true
+        provider_payment_id:
+          type: string
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+    PaymentAttemptList:
+      type: object
+      required: [order_id, order_number, payment_status, currency, attempts]
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        currency:
+          type: string
+          enum: [INR]
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAttempt'
+    RazorpayCreateResponse:
+      type: object
+      required: [payment_attempt_id, order_id, order_number, method, status, provider, provider_order_id, key_id, amount, currency]
+      properties:
+        payment_attempt_id:
+          type: integer
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        method:
+          type: string
+          enum: [razorpay]
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        provider:
+          type: string
+          enum: [razorpay]
+        provider_order_id:
+          type: string
+        key_id:
+          type: string
+          description: Public Razorpay Key ID only; never expose the Key Secret.
+        amount:
+          type: integer
+          minimum: 1
+          description: Amount in INR paise (smallest currency sub-unit).
+        currency:
+          type: string
+          enum: [INR]
+    RazorpayVerifyRequest:
+      type: object
+      additionalProperties: false
+      required: [razorpay_order_id, razorpay_payment_id, razorpay_signature]
+      properties:
+        razorpay_order_id:
+          type: string
+          maxLength: 150
+        razorpay_payment_id:
+          type: string
+          maxLength: 150
+        razorpay_signature:
+          type: string
+          minLength: 1
+    PaymentVerifyResponse:
+      type: object
+      required: [order_id, order_number, payment_attempt_id, payment_status, order_status, message]
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        payment_attempt_id:
+          type: integer
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        order_status:
+          $ref: '#/components/schemas/OrderStatus'
+        provider_payment_id:
+          type: string
+          nullable: true
+        message:
+          type: string
+    WebhookAck:
+      type: object
+      required: [received, duplicate]
+      properties:
+        received:
+          type: boolean
+          enum: [true]
+        duplicate:
+          type: boolean

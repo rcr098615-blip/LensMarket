@@ -1,0 +1,1500 @@
+openapi: 3.0.3
+info:
+  title: LensMarket Products API
+  version: 0.2.0
+  description: Planning contract for LensMarket public product discovery and admin product, variant, price,
+    stock-adjustment history, and image management. These endpoints are not yet implemented or tested.
+servers:
+- url: http://localhost:8000/api
+  description: Local development
+tags:
+- name: Public Catalog
+  description: Public brand and product discovery
+- name: Admin Products
+  description: Admin product management
+- name: Admin Variants
+  description: Admin variant, price and stock management
+- name: Admin Images
+  description: Admin product and variant image management
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Brand:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          example: Canon
+    ImageSummary:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    VariantPublic:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    VariantCard:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    ProductCard:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - starting_price
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        starting_price:
+          type: string
+          description: Lowest price among the variants included in this result.
+        primary_image:
+          allOf:
+          - $ref: '#/components/schemas/ImageSummary'
+          nullable: true
+        variants:
+          type: array
+          description: Active variants matching the supplied variant filters; all active variants when
+            no variant filters are supplied.
+          items:
+            $ref: '#/components/schemas/VariantCard'
+    PaginatedProducts:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductCard'
+    ProductDetail:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - images
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        images:
+          type: array
+          description: Product-level images and images belonging to active variants only.
+          items:
+            $ref: '#/components/schemas/ImageSummary'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantPublic'
+    ProductCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - category_id
+      - name
+      - brand
+      - description
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+    ProductUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+    ProductAdminSummary:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    ProductStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    VariantCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - condition
+      - price
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants; not required for new variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition is pre_owned and condition_grade is poor.
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '50000.00'
+          description: Must be greater than zero.
+    VariantAdmin:
+      type: object
+      required:
+      - id
+      - product_id
+      - name
+      - condition
+      - price
+      - stock
+      - stock_keeping_unit
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        stock_keeping_unit:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    VariantUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition_grade is poor for a pre_owned variant.
+    VariantPriceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - price
+      properties:
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '55000.00'
+          description: Must be greater than zero.
+        reason:
+          type: string
+          maxLength: 255
+          nullable: true
+    VariantPriceResponse:
+      type: object
+      required:
+      - variant_id
+      - old_price
+      - new_price
+      - reason
+      properties:
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+        new_price:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    VariantStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - quantity_change
+      - reason
+      properties:
+        quantity_change:
+          type: integer
+          description: Non-zero signed stock adjustment. Negative values reduce stock.
+          not:
+            enum:
+            - 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+    StockAdjustmentResponse:
+      type: object
+      required:
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      properties:
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    ImageUploadResponse:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      - is_primary
+      - display_order
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    ImageMetadataUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        alt_text:
+          type: string
+          minLength: 1
+        display_order:
+          type: integer
+          minimum: 0
+        is_primary:
+          type: boolean
+    PriceHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - old_price
+      - new_price
+      - changed_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+          example: '50000.00'
+        new_price:
+          type: string
+          example: '55000.00'
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+          description: ID of the admin who changed the price.
+        created_at:
+          type: string
+          format: date-time
+    PaginatedPriceHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceHistoryEntry'
+    StockAdjustmentHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+          description: ID of the admin who performed the adjustment.
+        created_at:
+          type: string
+          format: date-time
+    PaginatedStockAdjustmentHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAdjustmentHistoryEntry'
+  responses:
+    BadRequest:
+      description: Validation failed or activation/deletion rule was not satisfied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, invalid or expired access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated user is not permitted to use this admin endpoint.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource does not exist or is not publicly available.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Resource state or uniqueness conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    FileTooLarge:
+      description: Uploaded file exceeds the configured upload limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnsupportedMediaType:
+      description: Uploaded file is not an accepted image media type.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+paths:
+  /brands/:
+    get:
+      tags:
+      - Public Catalog
+      summary: List brands available in the public catalogue
+      responses:
+        '200':
+          description: Distinct brand names sorted alphabetically.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Brand'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /products/:
+    get:
+      tags:
+      - Public Catalog
+      summary: List and filter public products
+      description: Returns active products that have at least one active variant. Product-level filters
+        apply to products; condition, price and stock filters apply to variants. When multiple variant
+        filters are supplied, the same variant must satisfy all of them. Only matching active variants
+        are returned when variant filters are used. Default ordering is newest first. Price ordering uses
+        the lowest matching active variant price for each product.
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Case-insensitive partial search across product name, brand, description and variant
+          name.
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: brand
+        schema:
+          type: string
+        description: Case-insensitive exact match against products.brand.
+      - in: query
+        name: condition
+        schema:
+          type: string
+          enum:
+          - new
+          - pre_owned
+      - in: query
+        name: min_price
+        schema:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+      - in: query
+        name: max_price
+        schema:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+      - in: query
+        name: in_stock
+        schema:
+          type: boolean
+        description: true means stock greater than zero; false means stock equals zero.
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -created_at
+          - price
+          - -price
+          default: -created_at
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated products and matching active variants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProducts'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /products/{product_id}/:
+    get:
+      tags:
+      - Public Catalog
+      summary: Get customer-facing product details
+      description: Returns product-level images, images for active variants and active variants only.
+        Inactive products and products without active variants return 404. Active variants with zero stock
+        remain visible.
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Product details, images and active variants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/products/:
+    get:
+      tags:
+      - Admin Products
+      summary: List all products for administration
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: brand
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated active and inactive products.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - count
+                - next
+                - previous
+                - results
+                properties:
+                  count:
+                    type: integer
+                  next:
+                    type: string
+                    format: uri
+                    nullable: true
+                  previous:
+                    type: string
+                    format: uri
+                    nullable: true
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductAdminSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+      - Admin Products
+      summary: Create an inactive product
+      security:
+      - BearerAuth: []
+      description: Creates the parent product only. Variants and images are created separately. The backend
+        sets is_active=false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreateRequest'
+      responses:
+        '201':
+          description: Product created inactive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductAdminSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/products/{product_id}/:
+    parameters:
+    - in: path
+      name: product_id
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Admin Products
+      summary: Get product and all variants for administration
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Product including active and inactive variants and all images.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product:
+                    $ref: '#/components/schemas/ProductAdminSummary'
+                  variants:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VariantAdmin'
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ImageSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+      - Admin Products
+      summary: Update product information
+      security:
+      - BearerAuth: []
+      description: Updates category, name, brand and/or description. Product activation is handled by
+        the status endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdateRequest'
+      responses:
+        '200':
+          description: Product updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductAdminSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/products/{product_id}/status/:
+    patch:
+      tags:
+      - Admin Products
+      summary: Activate or deactivate a product
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductStatusRequest'
+      responses:
+        '200':
+          description: Product status updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductAdminSummary'
+        '400':
+          description: Activation failed because the product lacks an active variant or a product-level
+            image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/products/{product_id}/variants/:
+    post:
+      tags:
+      - Admin Variants
+      summary: Create an inactive zero-stock variant with a generated SKU
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantCreateRequest'
+      responses:
+        '201':
+          description: Variant created with stock zero, inactive status and generated SKU.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Update variant descriptive fields
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantUpdateRequest'
+      responses:
+        '200':
+          description: Variant descriptive information updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/price/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Change variant price and create price history
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantPriceRequest'
+      responses:
+        '200':
+          description: Price updated and history record created when the value changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantPriceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/status/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Activate or deactivate a variant
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VariantStatusRequest'
+      responses:
+        '200':
+          description: Variant status updated. Parent product status is not changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/stock-adjustments/:
+    post:
+      tags:
+      - Admin Variants
+      summary: Adjust stock manually and create an adjustment history record
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentRequest'
+      responses:
+        '201':
+          description: Stock updated and adjustment history recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAdjustmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags:
+      - Admin Variants
+      summary: List manual stock-adjustment history for a variant
+      description: Read-only manual adjustment history, newest first. Does not include order or cancellation
+        stock movements. Page size defaults to 12 and is capped at 48.
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated history records for the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAdjustmentHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/products/{product_id}/images/:
+    post:
+      tags:
+      - Admin Images
+      summary: Upload a product-level image
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - alt_text
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+                  minLength: 1
+                display_order:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                is_primary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Product-level image uploaded; variant_id is null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/images/:
+    post:
+      tags:
+      - Admin Images
+      summary: Upload an image for a variant
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - alt_text
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+                  minLength: 1
+                display_order:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                is_primary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Variant-specific image uploaded. The backend derives product_id from the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/images/{image_id}/:
+    parameters:
+    - in: path
+      name: image_id
+      required: true
+      schema:
+        type: integer
+    patch:
+      tags:
+      - Admin Images
+      summary: Update image metadata
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageMetadataUpdateRequest'
+      responses:
+        '200':
+          description: Image metadata updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+      - Admin Images
+      summary: Permanently delete an image and its stored file
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Image and stored file deleted; no response body.
+        '400':
+          description: Deletion would remove the last product-level image from an active product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/variants/{variant_id}/price-history/:
+    get:
+      tags:
+      - Admin Variants
+      summary: List price-change history for a variant
+      description: Read-only history, newest first. Page size defaults to 12 and is capped at 48.
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated history records for the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPriceHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'

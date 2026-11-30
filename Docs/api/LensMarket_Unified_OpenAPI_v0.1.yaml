@@ -1,0 +1,6749 @@
+openapi: 3.0.3
+info:
+  title: LensMarket Unified API
+  version: 0.1.0
+  description: Consolidated planning specification for LensMarket. It combines the latest standalone Authentication,
+    Products, Cart & Wishlist, Checkout, Orders & Payments, and Admin Management contracts. Profile/address and
+    customer-return operations are carried forward provisionally from the older combined OpenAPI baseline and are
+    explicitly marked with x-contract-status. This specification is not evidence of implementation or runtime testing.
+servers:
+- url: http://localhost:8000/api
+  description: Local development
+tags:
+- name: Authentication
+- name: Users & Addresses
+- name: Catalog
+- name: Cart & Wishlist
+- name: Checkout & Orders
+- name: Payments
+- name: Returns
+- name: Admin — Customers
+- name: Admin — Catalog & Inventory
+- name: Admin — Orders & Returns
+- name: Public Catalog
+  description: Public brand and product discovery
+- name: Admin Products
+  description: Admin product management
+- name: Admin Variants
+  description: Admin variant, price and stock management
+- name: Admin Images
+  description: Admin product and variant image management
+- name: Cart
+  description: Authenticated customer cart operations
+- name: Wishlist
+  description: Authenticated customer wishlist operations
+- name: Checkout
+  description: Quote cart contents and delivery cost for an owned address
+- name: Order Placement
+  description: Create an order from a valid quote and current cart
+- name: Customer Orders
+  description: Customer-owned order history, details and cancellation requests
+- name: Payment Webhooks
+  description: Razorpay-to-LensMarket signed event receiver
+- name: Admin Customers
+  description: Search, inspect, block and unblock customer accounts.
+- name: Admin Categories
+  description: Create, update, reactivate and soft-deactivate categories.
+- name: Admin Orders
+  description: Order search, detail and permitted fulfilment status transitions.
+- name: Admin Returns
+  description: Return review, warehouse inspection and eligible refund initiation.
+paths:
+  /addresses/:
+    get:
+      tags:
+      - Users & Addresses
+      summary: List current user's saved addresses
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Address list returned.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: getAddresses
+    post:
+      tags:
+      - Users & Addresses
+      summary: Create address for current user
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressInput'
+      responses:
+        '201':
+          description: Address created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: postAddresses
+  /addresses/{address_id}/:
+    parameters:
+    - $ref: '#/components/parameters/AddressId'
+    get:
+      tags:
+      - Users & Addresses
+      summary: Get an owned address
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Address returned.
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: getAddressesAddressId
+    patch:
+      tags:
+      - Users & Addresses
+      summary: Update an owned address
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressInput'
+      responses:
+        '200':
+          description: Address updated.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: patchAddressesAddressId
+    delete:
+      tags:
+      - Users & Addresses
+      summary: Delete an owned address
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Address deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: deleteAddressesAddressId
+  /addresses/{address_id}/default/:
+    post:
+      tags:
+      - Users & Addresses
+      summary: Set owned address as default
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/AddressId'
+      responses:
+        '200':
+          description: Default address updated.
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: postAddressesAddressIdDefault
+  /admin/categories/:
+    get:
+      tags:
+      - Admin Categories
+      summary: List categories including inactive categories
+      operationId: adminListCategories
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/admin_Page'
+      - $ref: '#/components/parameters/admin_PageSize'
+      - $ref: '#/components/parameters/admin_Search'
+      - name: is_active
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_CategoriesPage'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+    post:
+      tags:
+      - Admin Categories
+      summary: Create a category
+      operationId: adminCreateCategory
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_CategoryCreateRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/admin_Category'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/categories/{category_id}/:
+    parameters:
+    - $ref: '#/components/parameters/admin_CategoryId'
+    get:
+      tags:
+      - Admin Categories
+      summary: Retrieve a category including its current status
+      operationId: adminGetCategory
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Category'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+    patch:
+      tags:
+      - Admin Categories
+      summary: Update category fields or reactivate/deactivate it
+      operationId: adminUpdateCategory
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_CategoryUpdateRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Category'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+    delete:
+      tags:
+      - Admin Categories
+      summary: Soft-deactivate a category
+      operationId: adminDeactivateCategory
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Category deactivated; database row and product relationships are retained.
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+  /admin/customers/:
+    get:
+      tags:
+      - Admin Customers
+      summary: Search and paginate customer accounts
+      operationId: adminListCustomers
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/admin_Page'
+      - $ref: '#/components/parameters/admin_PageSize'
+      - $ref: '#/components/parameters/admin_Search'
+      - name: is_blocked
+        in: query
+        schema:
+          type: boolean
+      - name: email_verified
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_CustomersPage'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '429':
+          $ref: '#/components/responses/admin_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/customers/{user_id}/:
+    parameters:
+    - $ref: '#/components/parameters/admin_UserId'
+    get:
+      tags:
+      - Admin Customers
+      summary: Retrieve customer account details
+      operationId: adminGetCustomer
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Customer'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/customers/{user_id}/block/:
+    parameters:
+    - $ref: '#/components/parameters/admin_UserId'
+    post:
+      tags:
+      - Admin Customers
+      summary: Block a customer account
+      operationId: adminBlockCustomer
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_CustomerStatus'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/customers/{user_id}/unblock/:
+    parameters:
+    - $ref: '#/components/parameters/admin_UserId'
+    post:
+      tags:
+      - Admin Customers
+      summary: Unblock a customer account
+      operationId: adminUnblockCustomer
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_CustomerStatus'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/images/{image_id}/:
+    parameters:
+    - in: path
+      name: image_id
+      required: true
+      schema:
+        type: integer
+    patch:
+      tags:
+      - Admin Images
+      summary: Update image metadata
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_ImageMetadataUpdateRequest'
+      responses:
+        '200':
+          description: Image metadata updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminImagesImage_IdPatch
+    delete:
+      tags:
+      - Admin Images
+      summary: Permanently delete an image and its stored file
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Image and stored file deleted; no response body.
+        '400':
+          description: Deletion would remove the last product-level image from an active product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_Error'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminImagesImage_IdDelete
+  /admin/orders/:
+    get:
+      tags:
+      - Admin Orders
+      summary: Search and filter customer orders
+      operationId: adminListOrders
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/admin_Page'
+      - $ref: '#/components/parameters/admin_PageSize'
+      - $ref: '#/components/parameters/admin_Search'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/admin_OrderStatus'
+      - name: payment_status
+        in: query
+        schema:
+          $ref: '#/components/schemas/admin_PaymentStatus'
+      - name: created_from
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: created_to
+        in: query
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_OrdersPage'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/orders/{order_id}/:
+    parameters:
+    - $ref: '#/components/parameters/admin_OrderId'
+    get:
+      tags:
+      - Admin Orders
+      summary: Retrieve full order, payments and status history
+      operationId: adminGetOrder
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Order'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/orders/{order_id}/status/:
+    parameters:
+    - $ref: '#/components/parameters/admin_OrderId'
+    patch:
+      tags:
+      - Admin Orders
+      summary: Apply a permitted order fulfilment status transition
+      operationId: adminUpdateOrderStatus
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_AdminOrderStatusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Order'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/products/:
+    get:
+      tags:
+      - Admin Products
+      summary: List all products for administration
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: brand
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated active and inactive products.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - count
+                - next
+                - previous
+                - results
+                properties:
+                  count:
+                    type: integer
+                  next:
+                    type: string
+                    format: uri
+                    nullable: true
+                  previous:
+                    type: string
+                    format: uri
+                    nullable: true
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/admin_ProductAdminSummary'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '429':
+          $ref: '#/components/responses/admin_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminProductsGet
+    post:
+      tags:
+      - Admin Products
+      summary: Create an inactive product
+      security:
+      - BearerAuth: []
+      description: 'Creates the parent product only. Variants and images are created separately. The backend sets
+        is_active=false.
+
+
+        Detailed business rules, request/response examples and validation are specified in LensMarket Products API
+        v0.2; this operation is carried forward without changing its contract.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_ProductCreateRequest'
+      responses:
+        '201':
+          description: Product created inactive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ProductAdminSummary'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      operationId: adminAdminProductsPost
+  /admin/products/{product_id}/:
+    parameters:
+    - in: path
+      name: product_id
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Admin Products
+      summary: Get product and all variants for administration
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Product including active and inactive variants and all images.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product:
+                    $ref: '#/components/schemas/admin_ProductAdminSummary'
+                  variants:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/admin_VariantAdmin'
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/admin_ImageSummary'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminProductsProduct_IdGet
+    patch:
+      tags:
+      - Admin Products
+      summary: Update product information
+      security:
+      - BearerAuth: []
+      description: 'Updates category, name, brand and/or description. Product activation is handled by the status
+        endpoint.
+
+
+        Detailed business rules, request/response examples and validation are specified in LensMarket Products API
+        v0.2; this operation is carried forward without changing its contract.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_ProductUpdateRequest'
+      responses:
+        '200':
+          description: Product updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ProductAdminSummary'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      operationId: adminAdminProductsProduct_IdPatch
+  /admin/products/{product_id}/images/:
+    post:
+      tags:
+      - Admin Images
+      summary: Upload a product-level image
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - alt_text
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+                  minLength: 1
+                display_order:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                is_primary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Product-level image uploaded; variant_id is null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '413':
+          $ref: '#/components/responses/admin_FileTooLarge'
+        '415':
+          $ref: '#/components/responses/admin_UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminProductsProduct_IdImagesPost
+  /admin/products/{product_id}/status/:
+    patch:
+      tags:
+      - Admin Products
+      summary: Activate or deactivate a product
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_ProductStatusRequest'
+      responses:
+        '200':
+          description: Product status updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ProductAdminSummary'
+        '400':
+          description: Activation failed because the product lacks an active variant or a product-level image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_Error'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminProductsProduct_IdStatusPatch
+  /admin/products/{product_id}/variants/:
+    post:
+      tags:
+      - Admin Variants
+      summary: Create an inactive zero-stock variant with a generated SKU
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_VariantCreateRequest'
+      responses:
+        '201':
+          description: Variant created with stock zero, inactive status and generated SKU.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_VariantAdmin'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminProductsProduct_IdVariantsPost
+  /admin/returns/:
+    get:
+      tags:
+      - Admin Returns
+      summary: List and filter return requests
+      operationId: adminListReturns
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/admin_Page'
+      - $ref: '#/components/parameters/admin_PageSize'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/admin_ReturnStatus'
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 150
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_ReturnsPage'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/returns/{return_id}/:
+    parameters:
+    - $ref: '#/components/parameters/admin_ReturnId'
+    get:
+      tags:
+      - Admin Returns
+      summary: Retrieve return, order, payment and refund details
+      operationId: adminGetReturn
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Return'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/returns/{return_id}/refunds/:
+    parameters:
+    - $ref: '#/components/parameters/admin_ReturnId'
+    post:
+      tags:
+      - Admin Returns
+      summary: Initiate an eligible full-order refund after inspection
+      operationId: adminCreateRefund
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_AdminRefundCreateRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/admin_Refund'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/returns/{return_id}/status/:
+    parameters:
+    - $ref: '#/components/parameters/admin_ReturnId'
+    patch:
+      tags:
+      - Admin Returns
+      summary: Review, receive and record return inspection status
+      operationId: adminUpdateReturnStatus
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_AdminReturnStatusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/admin_Return'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '409':
+          $ref: '#/components/responses/admin_Conflict'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+  /admin/variants/{variant_id}/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Update variant descriptive fields
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_VariantUpdateRequest'
+      responses:
+        '200':
+          description: Variant descriptive information updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_VariantAdmin'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminVariantsVariant_IdPatch
+  /admin/variants/{variant_id}/images/:
+    post:
+      tags:
+      - Admin Images
+      summary: Upload an image for a variant
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - alt_text
+              properties:
+                file:
+                  type: string
+                  format: binary
+                alt_text:
+                  type: string
+                  minLength: 1
+                display_order:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                is_primary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Variant-specific image uploaded. The backend derives product_id from the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_ImageUploadResponse'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '413':
+          $ref: '#/components/responses/admin_FileTooLarge'
+        '415':
+          $ref: '#/components/responses/admin_UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminVariantsVariant_IdImagesPost
+  /admin/variants/{variant_id}/price-history/:
+    get:
+      tags:
+      - Admin Variants
+      summary: List price-change history for a variant
+      description: 'Read-only history, newest first. Page size defaults to 12 and is capped at 48.
+
+
+        Detailed business rules, request/response examples and validation are specified in LensMarket Products API
+        v0.2; this operation is carried forward without changing its contract.'
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated history records for the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_PaginatedPriceHistory'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      operationId: adminAdminVariantsVariant_IdPrice_HistoryGet
+  /admin/variants/{variant_id}/price/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Change variant price and create price history
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_VariantPriceRequest'
+      responses:
+        '200':
+          description: Price updated and history record created when the value changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_VariantPriceResponse'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminVariantsVariant_IdPricePatch
+  /admin/variants/{variant_id}/status/:
+    patch:
+      tags:
+      - Admin Variants
+      summary: Activate or deactivate a variant
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_VariantStatusRequest'
+      responses:
+        '200':
+          description: Variant status updated. Parent product status is not changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_VariantAdmin'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminVariantsVariant_IdStatusPatch
+  /admin/variants/{variant_id}/stock-adjustments/:
+    post:
+      tags:
+      - Admin Variants
+      summary: Adjust stock manually and create an adjustment history record
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin_StockAdjustmentRequest'
+      responses:
+        '201':
+          description: Stock updated and adjustment history recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_StockAdjustmentResponse'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      description: Detailed business rules, request/response examples and validation are specified in LensMarket
+        Products API v0.2; this operation is carried forward without changing its contract.
+      operationId: adminAdminVariantsVariant_IdStock_AdjustmentsPost
+    get:
+      tags:
+      - Admin Variants
+      summary: List manual stock-adjustment history for a variant
+      description: 'Read-only manual adjustment history, newest first. Does not include order or cancellation stock
+        movements. Page size defaults to 12 and is capped at 48.
+
+
+        Detailed business rules, request/response examples and validation are specified in LensMarket Products API
+        v0.2; this operation is carried forward without changing its contract.'
+      security:
+      - BearerAuth: []
+      parameters:
+      - in: path
+        name: variant_id
+        required: true
+        schema:
+          type: integer
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated history records for the variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin_PaginatedStockAdjustmentHistory'
+        '400':
+          $ref: '#/components/responses/admin_BadRequest'
+        '401':
+          $ref: '#/components/responses/admin_Unauthorized'
+        '403':
+          $ref: '#/components/responses/admin_Forbidden'
+        '404':
+          $ref: '#/components/responses/admin_NotFound'
+        '500':
+          $ref: '#/components/responses/admin_InternalError'
+      operationId: adminAdminVariantsVariant_IdStock_AdjustmentsGet
+  /auth/email/verify/:
+    post:
+      tags:
+      - Authentication
+      summary: Verify registration email with OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_EmailOtpRequest'
+      responses:
+        '200':
+          description: Email verified and OTP consumed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_VerifyEmailResponse'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '429':
+          $ref: '#/components/responses/auth_TooManyRequests'
+      operationId: postAuthEmailVerify
+  /auth/email/verify/resend/:
+    post:
+      tags:
+      - Authentication
+      summary: Resend registration verification OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_EmailRequest'
+      responses:
+        '200':
+          description: Generic response; does not disclose account existence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_Message'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '429':
+          $ref: '#/components/responses/auth_TooManyRequests'
+      operationId: postAuthEmailVerifyResend
+  /auth/login/:
+    post:
+      tags:
+      - Authentication
+      summary: Authenticate a customer or administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_LoginRequest'
+      responses:
+        '200':
+          description: JWT token pair and basic user information returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_TokenPair'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '401':
+          $ref: '#/components/responses/auth_Unauthorized'
+        '403':
+          $ref: '#/components/responses/auth_Forbidden'
+      operationId: postAuthLogin
+  /auth/logout/:
+    post:
+      tags:
+      - Authentication
+      summary: Revoke the current refresh token
+      description: Requires access authentication and JWT refresh-token blacklist/revocation support. Existing access
+        tokens remain valid until expiry unless separately denylisted.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_LogoutRequest'
+      responses:
+        '200':
+          description: Refresh token revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_Message'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '401':
+          $ref: '#/components/responses/auth_Unauthorized'
+      operationId: postAuthLogout
+  /auth/password/reset/confirm/:
+    post:
+      tags:
+      - Authentication
+      summary: Verify reset OTP and set a new password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_ResetConfirmRequest'
+      responses:
+        '200':
+          description: Password reset successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_Message'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '429':
+          $ref: '#/components/responses/auth_TooManyRequests'
+      operationId: postAuthPasswordResetConfirm
+  /auth/password/reset/request/:
+    post:
+      tags:
+      - Authentication
+      summary: Request password reset OTP
+      description: Always return the same success message whether or not the email exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_EmailRequest'
+      responses:
+        '200':
+          description: Generic reset instructions response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_Message'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '429':
+          $ref: '#/components/responses/auth_TooManyRequests'
+      operationId: postAuthPasswordResetRequest
+  /auth/register/:
+    post:
+      tags:
+      - Authentication
+      summary: Register a customer and send email verification OTP
+      description: The server assigns role=customer, is_active=true and email_verified=false. The client cannot
+        set these fields.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_RegisterRequest'
+      responses:
+        '201':
+          description: Customer account created; email verification is required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_RegisterResponse'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '409':
+          $ref: '#/components/responses/auth_Conflict'
+        '429':
+          $ref: '#/components/responses/auth_TooManyRequests'
+      operationId: postAuthRegister
+  /auth/token/refresh/:
+    post:
+      tags:
+      - Authentication
+      summary: Obtain a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth_RefreshRequest'
+      responses:
+        '200':
+          description: New access token returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth_AccessTokenResponse'
+        '400':
+          $ref: '#/components/responses/auth_BadRequest'
+        '401':
+          $ref: '#/components/responses/auth_Unauthorized'
+      operationId: postAuthTokenRefresh
+  /brands/:
+    get:
+      tags:
+      - Public Catalog
+      summary: List brands available in the public catalogue
+      responses:
+        '200':
+          description: Distinct brand names sorted alphabetically.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/products_Brand'
+        '429':
+          $ref: '#/components/responses/products_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/products_InternalError'
+      operationId: getBrands
+  /cart/:
+    get:
+      tags:
+      - Cart
+      summary: Retrieve the current customer's cart
+      description: Returns all cart rows owned by the authenticated customer, including rows that have become unavailable.
+        Availability, current prices, line totals and summary values are calculated from current backend data.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Cart and calculated summary returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_CartResponse'
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: getCart
+    delete:
+      tags:
+      - Cart
+      summary: Clear the current customer's cart
+      description: Deletes all cart rows owned by the authenticated customer, including unavailable rows. Does not
+        modify inventory or wishlist records.
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Cart cleared. An already-empty cart also returns 204.
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: deleteCart
+  /cart/items/:
+    post:
+      tags:
+      - Cart
+      summary: Add a variant to the cart
+      description: Creates a cart row when the variant is not already present. When the same variant already exists,
+        increments its stored quantity by the requested quantity. The combined quantity must not exceed current
+        stock. The backend returns the complete updated cart representation.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/cart_CartAddRequest'
+            examples:
+              addTwo:
+                value:
+                  variant_id: 42
+                  quantity: 2
+      responses:
+        '200':
+          description: Existing cart row incremented; updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_CartResponse'
+        '201':
+          description: New cart row created; updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_CartResponse'
+        '400':
+          $ref: '#/components/responses/cart_BadRequest'
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '404':
+          $ref: '#/components/responses/cart_NotFound'
+        '409':
+          $ref: '#/components/responses/cart_Conflict'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: postCartItems
+  /cart/items/{item_id}/:
+    parameters:
+    - name: item_id
+      in: path
+      required: true
+      description: Cart row ID. The row must belong to the authenticated customer.
+      schema:
+        type: integer
+        minimum: 1
+    patch:
+      tags:
+      - Cart
+      summary: Replace a cart row's quantity
+      description: Replaces the stored quantity; it does not increment it. The row must belong to the authenticated
+        customer. Current product status, variant status and stock are revalidated. An unavailable row can still
+        be removed, but cannot be updated while its product or variant is inactive.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/cart_CartQuantityUpdateRequest'
+            examples:
+              setQuantity:
+                value:
+                  quantity: 3
+      responses:
+        '200':
+          description: Quantity updated; complete updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_CartResponse'
+        '400':
+          $ref: '#/components/responses/cart_BadRequest'
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '404':
+          $ref: '#/components/responses/cart_NotFound'
+        '409':
+          $ref: '#/components/responses/cart_Conflict'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: patchCartItemsItemId
+    delete:
+      tags:
+      - Cart
+      summary: Remove a cart row
+      description: Removes one row owned by the authenticated customer. Removal is allowed even when the related
+        product or variant is inactive. Does not modify stock.
+      security:
+      - BearerAuth: []
+      responses:
+        '204':
+          description: Cart row removed.
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '404':
+          $ref: '#/components/responses/cart_NotFound'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: deleteCartItemsItemId
+  /categories/:
+    get:
+      tags:
+      - Catalog
+      summary: List active categories
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Category page returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCategories'
+      x-contract-status: draft-needs-schema-alignment
+      x-review-note: Public category behaviour is described in LensMarket API Documentation v0.7. Align slug and
+        uniqueness details with the current ERD before implementation.
+      x-source-contract: LensMarket_API_Documentation_v0.7.md + legacy OpenAPI path shape
+      operationId: getCategories
+  /checkout/quote/:
+    post:
+      tags:
+      - Checkout
+      summary: Calculate a checkout quote
+      description: Calculates current cart prices and shipping for an address owned by the authenticated customer.
+        Does not reserve stock, create an order or modify the cart.
+      operationId: createCheckoutQuote
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/checkout_CheckoutQuoteRequest'
+            example:
+              address_id: 18
+      responses:
+        '200':
+          description: Current checkout quote calculated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_CheckoutQuote'
+        '400':
+          $ref: '#/components/responses/checkout_BadRequest'
+        '401':
+          $ref: '#/components/responses/checkout_Unauthorized'
+        '403':
+          $ref: '#/components/responses/checkout_Forbidden'
+        '404':
+          $ref: '#/components/responses/checkout_NotFound'
+        '409':
+          description: Empty cart, unavailable cart items or shipping rate conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_Error'
+        '422':
+          description: Address cannot be resolved or served.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_Error'
+        '429':
+          $ref: '#/components/responses/checkout_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/checkout_InternalError'
+  /orders/:
+    post:
+      tags:
+      - Order Placement
+      summary: Place an order from the current cart
+      description: Validates a signed, short-lived quote, reloads and locks current cart and variant data, revalidates
+        stock and totals, and creates an order with address, item and initial payment snapshots. Order history and
+        payment gateway operations are specified in the Orders & Payments module.
+      operationId: placeOrder
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID generated once per intentional order submission and reused for retries.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/checkout_PlaceOrderRequest'
+            examples:
+              cod:
+                summary: Cash on Delivery
+                value:
+                  quote_token: signed-short-lived-token
+                  payment_method: cod
+              razorpay:
+                summary: Razorpay
+                value:
+                  quote_token: signed-short-lived-token
+                  payment_method: razorpay
+      responses:
+        '201':
+          description: Order and initial payment record created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_PlacedOrder'
+        '400':
+          $ref: '#/components/responses/checkout_BadRequest'
+        '401':
+          $ref: '#/components/responses/checkout_Unauthorized'
+        '403':
+          $ref: '#/components/responses/checkout_Forbidden'
+        '404':
+          $ref: '#/components/responses/checkout_NotFound'
+        '409':
+          description: Quote, cart, stock or idempotency conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_Error'
+        '422':
+          description: Address cannot be resolved or served.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/checkout_Error'
+        '429':
+          $ref: '#/components/responses/checkout_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/checkout_InternalError'
+    get:
+      tags:
+      - Customer Orders
+      summary: List the authenticated customer's orders
+      operationId: listCustomerOrders
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/orders_OrderStatusFilter'
+      - $ref: '#/components/parameters/orders_PaymentStatusFilter'
+      - $ref: '#/components/parameters/orders_Page'
+      - $ref: '#/components/parameters/orders_PageSize'
+      responses:
+        '200':
+          description: Paginated orders belonging to the authenticated customer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_OrderListResponse'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/:
+    parameters:
+    - $ref: '#/components/parameters/orders_OrderId'
+    get:
+      tags:
+      - Customer Orders
+      summary: Retrieve an owned order and purchase-time snapshots
+      operationId: retrieveCustomerOrder
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Order detail with shipping snapshot, item snapshots and status history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_OrderDetail'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '404':
+          $ref: '#/components/responses/orders_NotFound'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/cancel-request/:
+    parameters:
+    - $ref: '#/components/parameters/orders_OrderId'
+    post:
+      tags:
+      - Customer Orders
+      summary: Submit a cancellation request for an eligible order
+      operationId: requestOrderCancellation
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/orders_CancelRequest'
+            example:
+              reason: I no longer need this item.
+      responses:
+        '202':
+          description: Cancellation request submitted for review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_CancelRequestResponse'
+        '400':
+          $ref: '#/components/responses/orders_BadRequest'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '404':
+          $ref: '#/components/responses/orders_NotFound'
+        '409':
+          description: Order is not eligible for cancellation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/payments/:
+    parameters:
+    - $ref: '#/components/parameters/orders_OrderId'
+    get:
+      tags:
+      - Payments
+      summary: List payment attempts for an owned order
+      operationId: listOrderPaymentAttempts
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Payment attempt history for the order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_PaymentAttemptList'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '404':
+          $ref: '#/components/responses/orders_NotFound'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/payments/razorpay/create/:
+    parameters:
+    - $ref: '#/components/parameters/orders_OrderId'
+    post:
+      tags:
+      - Payments
+      summary: Create or retry a Razorpay payment attempt for an existing order
+      operationId: createRazorpayPaymentAttempt
+      description: Uses the stored LensMarket order total and existing payment record. The same idempotency key
+        returns the same attempt; a new key may create a new payment row only after a prior attempt failed and retry
+        is permitted. Do not create an attempt for a COD, cancelled, expired or already-paid order.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/orders_IdempotencyKey'
+      responses:
+        '201':
+          description: Provider order and payment attempt created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_RazorpayCreateResponse'
+        '200':
+          description: Existing attempt returned for an idempotent repeat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_RazorpayCreateResponse'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '404':
+          $ref: '#/components/responses/orders_NotFound'
+        '409':
+          description: Order is not payable, payment already completed, an attempt is in progress, or the key was
+            reused with different input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '502':
+          description: Razorpay provider could not create or confirm an order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/payments/razorpay/verify/:
+    parameters:
+    - $ref: '#/components/parameters/orders_OrderId'
+    post:
+      tags:
+      - Payments
+      summary: Verify Razorpay Checkout callback and reconcile captured payment
+      operationId: verifyRazorpayPayment
+      description: Verifies the Checkout signature using the provider order ID stored on the matching LensMarket
+        payment attempt. Then verifies the provider payment relationship, amount, INR currency and captured state
+        before marking it completed. An authorized but uncaptured payment remains pending.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/orders_RazorpayVerifyRequest'
+            example:
+              razorpay_order_id: order_RP_new456
+              razorpay_payment_id: pay_RP_abc123
+              razorpay_signature: checkout-signature-from-provider
+      responses:
+        '200':
+          description: Payment has been verified and reconciled as completed, or the same completed result was returned
+            idempotently.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_PaymentVerifyResponse'
+        '202':
+          description: Signature is valid but provider reports authorization without capture; payment remains pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_PaymentVerifyResponse'
+        '400':
+          description: Invalid callback fields or invalid payment signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '401':
+          $ref: '#/components/responses/orders_Unauthorized'
+        '403':
+          $ref: '#/components/responses/orders_Forbidden'
+        '404':
+          $ref: '#/components/responses/orders_NotFound'
+        '409':
+          description: Provider identifiers do not match the owned order or another payment is already completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '429':
+          $ref: '#/components/responses/orders_TooManyRequests'
+        '502':
+          description: Provider status could not be authoritatively reconciled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '500':
+          $ref: '#/components/responses/orders_InternalError'
+  /orders/{order_id}/return-requests/:
+    post:
+      tags:
+      - Returns
+      summary: Create one eligible return request for an order
+      description: MVP supports one return request per order, not partial item-level returns.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/OrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 2000
+      responses:
+        '201':
+          description: Return request created.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: postOrdersOrderIdReturnRequests
+  /payments/razorpay/webhook/:
+    post:
+      tags:
+      - Payment Webhooks
+      summary: Receive a signed Razorpay webhook event
+      operationId: receiveRazorpayWebhook
+      description: Provider endpoint. No JWT is used. Verify X-Razorpay-Signature with HMAC-SHA256 over the untouched
+        raw request body before JSON parsing. Deduplicate using x-razorpay-event-id and durably persist the event
+        before returning 2xx. Handle duplicate and out-of-order events without downgrading completed payments.
+      security: []
+      parameters:
+      - name: X-Razorpay-Signature
+        in: header
+        required: true
+        description: HMAC-SHA256 signature generated with the configured Razorpay webhook secret and raw request
+          body.
+        schema:
+          type: string
+      - name: x-razorpay-event-id
+        in: header
+        required: true
+        description: Unique Razorpay event identifier used for delivery deduplication.
+        schema:
+          type: string
+          maxLength: 150
+      requestBody:
+        required: true
+        description: Preserve the original raw bytes for signature verification before decoding/parsing this JSON
+          payload.
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Razorpay event envelope. Provider payload schema varies by event type.
+              additionalProperties: true
+      responses:
+        '200':
+          description: Event was durably accepted or was already accepted as a duplicate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_WebhookAck'
+        '400':
+          description: Invalid signature, missing event ID, malformed payload or unsupported content type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+        '503':
+          description: Verified event could not be durably stored; provider should retry delivery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/orders_Error'
+  /products/:
+    get:
+      tags:
+      - Public Catalog
+      summary: List and filter public products
+      description: Returns active products that have at least one active variant. Product-level filters apply to
+        products; condition, price and stock filters apply to variants. When multiple variant filters are supplied,
+        the same variant must satisfy all of them. Only matching active variants are returned when variant filters
+        are used. Default ordering is newest first. Price ordering uses the lowest matching active variant price
+        for each product.
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Case-insensitive partial search across product name, brand, description and variant name.
+      - in: query
+        name: category
+        schema:
+          type: integer
+      - in: query
+        name: brand
+        schema:
+          type: string
+        description: Case-insensitive exact match against products.brand.
+      - in: query
+        name: condition
+        schema:
+          type: string
+          enum:
+          - new
+          - pre_owned
+      - in: query
+        name: min_price
+        schema:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+      - in: query
+        name: max_price
+        schema:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+      - in: query
+        name: in_stock
+        schema:
+          type: boolean
+        description: true means stock greater than zero; false means stock equals zero.
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -created_at
+          - price
+          - -price
+          default: -created_at
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 48
+          default: 12
+      responses:
+        '200':
+          description: Paginated products and matching active variants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/products_PaginatedProducts'
+        '400':
+          $ref: '#/components/responses/products_BadRequest'
+        '429':
+          $ref: '#/components/responses/products_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/products_InternalError'
+      operationId: getProducts
+  /products/{product_id}/:
+    get:
+      tags:
+      - Public Catalog
+      summary: Get customer-facing product details
+      description: Returns product-level images, images for active variants and active variants only. Inactive products
+        and products without active variants return 404. Active variants with zero stock remain visible.
+      parameters:
+      - in: path
+        name: product_id
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Product details, images and active variants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/products_ProductDetail'
+        '404':
+          $ref: '#/components/responses/products_NotFound'
+        '429':
+          $ref: '#/components/responses/products_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/products_InternalError'
+      operationId: getProductsProductId
+  /returns/:
+    get:
+      tags:
+      - Returns
+      summary: List current customer's return requests
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Return requests returned.
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: getReturns
+  /returns/{return_id}/:
+    get:
+      tags:
+      - Returns
+      summary: Get customer-owned return request and status
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ReturnId'
+      responses:
+        '200':
+          description: Return request returned.
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: getReturnsReturnId
+  /users/me/:
+    get:
+      tags:
+      - Users & Addresses
+      summary: Get current user's profile
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Profile returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: getUsersMe
+    patch:
+      tags:
+      - Users & Addresses
+      summary: Update current user's profile
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                phone:
+                  type: string
+                  nullable: true
+                  maxLength: 20
+      responses:
+        '200':
+          description: Profile updated.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: patchUsersMe
+  /users/me/password-change/:
+    post:
+      tags:
+      - Users & Addresses
+      summary: Change password for authenticated user
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - current_password
+              - new_password
+              properties:
+                current_password:
+                  type: string
+                  format: password
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 8
+      responses:
+        '200':
+          description: Password changed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-contract-status: provisional-legacy-baseline
+      x-review-note: Carried forward from the older combined LensMarket_OpenAPI.yaml and API Guide. Create or approve
+        a standalone current module contract before implementation.
+      x-source-contract: LensMarket_OpenAPI.yaml (legacy baseline)
+      operationId: postUsersMePasswordChange
+  /wishlist/:
+    get:
+      tags:
+      - Wishlist
+      summary: Retrieve the current customer's wishlist
+      description: Returns wishlist rows owned by the authenticated customer. Products that later become unavailable
+        remain in the wishlist and are returned with is_available=false. Availability requires an active product
+        and at least one active variant; stock is not part of this product-level test.
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Wishlist returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_WishlistResponse'
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: getWishlist
+  /wishlist/items/:
+    post:
+      tags:
+      - Wishlist
+      summary: Add a product to the wishlist
+      description: Adds a product-level wishlist row. A new save requires an active product with at least one active
+        variant. Active variants may have zero stock. Adding an already-saved product is idempotent and returns
+        the existing item instead of creating a duplicate.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/cart_WishlistAddRequest'
+            examples:
+              saveProduct:
+                value:
+                  product_id: 8
+      responses:
+        '200':
+          description: Product was already saved; existing wishlist item returned with added=false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_WishlistAddResponse'
+        '201':
+          description: Product saved; wishlist item returned with added=true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/cart_WishlistAddResponse'
+        '400':
+          $ref: '#/components/responses/cart_BadRequest'
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '404':
+          $ref: '#/components/responses/cart_NotFound'
+        '409':
+          $ref: '#/components/responses/cart_Conflict'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: postWishlistItems
+  /wishlist/items/{product_id}/:
+    delete:
+      tags:
+      - Wishlist
+      summary: Remove a product from the wishlist
+      description: Deletes the wishlist row matching the authenticated customer and product ID. Removal is allowed
+        even if the product is no longer available.
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: product_id
+        in: path
+        required: true
+        description: Product ID saved in the customer's wishlist.
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '204':
+          description: Wishlist row removed.
+        '401':
+          $ref: '#/components/responses/cart_Unauthorized'
+        '403':
+          $ref: '#/components/responses/cart_Forbidden'
+        '404':
+          $ref: '#/components/responses/cart_NotFound'
+        '429':
+          $ref: '#/components/responses/cart_TooManyRequests'
+        '500':
+          $ref: '#/components/responses/cart_InternalError'
+      operationId: deleteWishlistItemsProductId
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Search:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 120
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ProductId:
+      name: product_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    AddressId:
+      name: address_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    ReturnId:
+      name: return_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Unique client-generated key to safely retry order/payment creation.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 120
+    orders_OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    orders_OrderStatusFilter:
+      name: status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/orders_OrderStatus'
+    orders_PaymentStatusFilter:
+      name: payment_status
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/orders_PaymentStatus'
+    orders_Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    orders_PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 48
+        default: 12
+    orders_IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID generated once per intentional payment-create operation and reused on network retries.
+      schema:
+        type: string
+        format: uuid
+    admin_Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    admin_PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 48
+        default: 12
+    admin_Search:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 150
+    admin_UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    admin_CategoryId:
+      name: category_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    admin_OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    admin_ReturnId:
+      name: return_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    Money:
+      type: string
+      pattern: ^\d+\.\d{2}$
+      example: '54999.00'
+      description: Decimal amount as a string to avoid floating-point rounding.
+    User:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - role
+      - email_verified
+      - is_blocked
+      properties:
+        id:
+          type: integer
+          example: 12
+        name:
+          type: string
+          maxLength: 100
+          example: Alex Thomas
+        email:
+          type: string
+          format: email
+          example: alex@example.com
+        phone:
+          type: string
+          nullable: true
+          example: '+919876543210'
+        role:
+          type: string
+          enum:
+          - customer
+          - admin
+        email_verified:
+          type: boolean
+        is_blocked:
+          type: boolean
+    Address:
+      type: object
+      required:
+      - id
+      - recipient_name
+      - phone
+      - address_line1
+      - city
+      - state
+      - pincode
+      - is_default
+      properties:
+        id:
+          type: integer
+        recipient_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 20
+        address_line1:
+          type: string
+          maxLength: 255
+        address_line2:
+          type: string
+          nullable: true
+          maxLength: 255
+        landmark:
+          type: string
+          nullable: true
+          maxLength: 150
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        pincode:
+          type: string
+          maxLength: 10
+        is_default:
+          type: boolean
+    AddressInput:
+      type: object
+      required:
+      - recipient_name
+      - phone
+      - address_line1
+      - city
+      - state
+      - pincode
+      properties:
+        recipient_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 20
+        address_line1:
+          type: string
+          maxLength: 255
+        address_line2:
+          type: string
+          nullable: true
+          maxLength: 255
+        landmark:
+          type: string
+          nullable: true
+          maxLength: 150
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        pincode:
+          type: string
+          maxLength: 10
+    Category:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - is_active
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          maxLength: 100
+        slug:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+    ProductImage:
+      type: object
+      required:
+      - id
+      - image_url
+      - sort_order
+      properties:
+        id:
+          type: integer
+        image_url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+          nullable: true
+        sort_order:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+    ProductVariant:
+      type: object
+      required:
+      - id
+      - sku
+      - variant_name
+      - condition
+      - price
+      - stock
+      - is_active
+      properties:
+        id:
+          type: integer
+        sku:
+          type: string
+          maxLength: 80
+        variant_name:
+          type: string
+          maxLength: 150
+          example: Body only
+        condition:
+          type: string
+          enum:
+          - new
+          - used
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - like_new
+          - excellent
+          - good
+          - fair
+        condition_notes:
+          type: string
+          nullable: true
+        price:
+          $ref: '#/components/schemas/Money'
+        stock:
+          type: integer
+          minimum: 0
+        is_active:
+          type: boolean
+    ProductSummary:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - category
+      - variants
+      - primary_image
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          maxLength: 150
+        brand:
+          type: string
+          nullable: true
+        slug:
+          type: string
+          maxLength: 170
+        category:
+          $ref: '#/components/schemas/Category'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariant'
+        primary_image:
+          allOf:
+          - $ref: '#/components/schemas/ProductImage'
+          nullable: true
+    ProductDetail:
+      allOf:
+      - $ref: '#/components/schemas/ProductSummary'
+      - type: object
+        properties:
+          description:
+            type: string
+            nullable: true
+          images:
+            type: array
+            items:
+              $ref: '#/components/schemas/ProductImage'
+    CartItem:
+      type: object
+      required:
+      - id
+      - variant
+      - quantity
+      - line_total
+      properties:
+        id:
+          type: integer
+        variant:
+          $ref: '#/components/schemas/ProductVariant'
+        product_name:
+          type: string
+        product_image:
+          type: string
+          format: uri
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          $ref: '#/components/schemas/Money'
+    Cart:
+      type: object
+      required:
+      - items
+      - subtotal
+      - item_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        subtotal:
+          $ref: '#/components/schemas/Money'
+        item_count:
+          type: integer
+    OrderStatus:
+      type: string
+      enum:
+      - pending_payment
+      - confirmed
+      - shipped
+      - out_for_delivery
+      - delivered
+      - cancellation_requested
+      - cancelled
+      - return_requested
+      - returned
+    PaymentStatus:
+      type: string
+      enum:
+      - pending
+      - completed
+      - failed
+      - partially_refunded
+      - refunded
+    ReturnStatus:
+      type: string
+      enum:
+      - requested
+      - approved
+      - rejected
+      - received_at_warehouse
+      - inspected
+      - completed
+    RefundStatus:
+      type: string
+      enum:
+      - pending
+      - processed
+      - failed
+    OrderItem:
+      type: object
+      required:
+      - id
+      - product_name
+      - variant_name
+      - condition
+      - sku
+      - unit_price
+      - quantity
+      - line_total
+      properties:
+        id:
+          type: integer
+        product_name:
+          type: string
+        variant_name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - used
+        sku:
+          type: string
+        unit_price:
+          $ref: '#/components/schemas/Money'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          $ref: '#/components/schemas/Money'
+    Order:
+      type: object
+      required:
+      - id
+      - order_number
+      - status
+      - payment_status
+      - subtotal
+      - shipping_charge
+      - discount_amount
+      - total_amount
+      - items
+      - created_at
+      properties:
+        id:
+          type: integer
+        order_number:
+          type: string
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        payment_status:
+          $ref: '#/components/schemas/PaymentStatus'
+        subtotal:
+          $ref: '#/components/schemas/Money'
+        shipping_charge:
+          $ref: '#/components/schemas/Money'
+        discount_amount:
+          $ref: '#/components/schemas/Money'
+        total_amount:
+          $ref: '#/components/schemas/Money'
+        shipping_address:
+          type: object
+          description: Snapshot copied from the selected address when the order is placed.
+          additionalProperties: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+    PaymentAttempt:
+      type: object
+      required:
+      - id
+      - method
+      - status
+      - amount
+      properties:
+        id:
+          type: integer
+        method:
+          type: string
+          enum:
+          - cod
+          - razorpay
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        amount:
+          $ref: '#/components/schemas/Money'
+        provider_order_id:
+          type: string
+          nullable: true
+        provider_payment_id:
+          type: string
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    ReturnRequest:
+      type: object
+      required:
+      - id
+      - order_id
+      - reason
+      - status
+      - requested_at
+      properties:
+        id:
+          type: integer
+        order_id:
+          type: integer
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReturnStatus'
+        admin_note:
+          type: string
+          nullable: true
+        requested_at:
+          type: string
+          format: date-time
+    Refund:
+      type: object
+      required:
+      - id
+      - amount
+      - status
+      properties:
+        id:
+          type: integer
+        amount:
+          $ref: '#/components/schemas/Money'
+        status:
+          $ref: '#/components/schemas/RefundStatus'
+        refund_reference:
+          type: string
+          nullable: true
+        processed_at:
+          type: string
+          format: date-time
+          nullable: true
+    PaginatedCategories:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+    PaginatedProducts:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+    PaginatedOrders:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    Message:
+      type: object
+      properties:
+        message:
+          type: string
+    RegisterRequest:
+      type: object
+      required:
+      - name
+      - email
+      - password
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+        phone:
+          type: string
+          nullable: true
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    TokenPair:
+      type: object
+      required:
+      - access
+      - refresh
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+    OtpRequest:
+      type: object
+      required:
+      - email
+      - otp
+      properties:
+        email:
+          type: string
+          format: email
+        otp:
+          type: string
+          minLength: 4
+          maxLength: 10
+    PaginationError:
+      allOf:
+      - $ref: '#/components/schemas/Error'
+    auth_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    auth_Message:
+      type: object
+      required:
+      - message
+      properties:
+        message:
+          type: string
+    auth_RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - email
+      - password
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        password:
+          type: string
+          format: password
+          minLength: 8
+    auth_RegisterResponse:
+      type: object
+      required:
+      - message
+      - status
+      properties:
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+          - verification_required
+    auth_EmailOtpRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - otp
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        otp:
+          type: string
+          pattern: ^[0-9]{6}$
+    auth_EmailRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 150
+    auth_VerifyEmailResponse:
+      type: object
+      required:
+      - message
+      - email_verified
+      properties:
+        message:
+          type: string
+        email_verified:
+          type: boolean
+          enum:
+          - true
+    auth_LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        password:
+          type: string
+          format: password
+    auth_AuthUser:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - role
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - customer
+          - admin
+    auth_TokenPair:
+      type: object
+      required:
+      - access
+      - refresh
+      - user
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+        user:
+          $ref: '#/components/schemas/auth_AuthUser'
+    auth_RefreshRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - refresh
+      properties:
+        refresh:
+          type: string
+    auth_AccessTokenResponse:
+      type: object
+      required:
+      - access
+      properties:
+        access:
+          type: string
+    auth_ResetConfirmRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - otp
+      - new_password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        otp:
+          type: string
+          pattern: ^[0-9]{6}$
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+    auth_LogoutRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - refresh
+      properties:
+        refresh:
+          type: string
+    products_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    products_Brand:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          example: Canon
+    products_ImageSummary:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    products_VariantPublic:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    products_VariantCard:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    products_ProductCard:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - starting_price
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        starting_price:
+          type: string
+          description: Lowest price among the variants included in this result.
+        primary_image:
+          allOf:
+          - $ref: '#/components/schemas/products_ImageSummary'
+          nullable: true
+        variants:
+          type: array
+          description: Active variants matching the supplied variant filters; all active variants when no variant
+            filters are supplied.
+          items:
+            $ref: '#/components/schemas/products_VariantCard'
+    products_PaginatedProducts:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/products_ProductCard'
+    products_ProductDetail:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - images
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        images:
+          type: array
+          description: Product-level images and images belonging to active variants only.
+          items:
+            $ref: '#/components/schemas/products_ImageSummary'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/products_VariantPublic'
+    products_ProductCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - category_id
+      - name
+      - brand
+      - description
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+    products_ProductUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+    products_ProductAdminSummary:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    products_ProductStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    products_VariantCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - condition
+      - price
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants; not required for new variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition is pre_owned and condition_grade is poor.
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '50000.00'
+          description: Must be greater than zero.
+    products_VariantAdmin:
+      type: object
+      required:
+      - id
+      - product_id
+      - name
+      - condition
+      - price
+      - stock
+      - stock_keeping_unit
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        stock_keeping_unit:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    products_VariantUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition_grade is poor for a pre_owned variant.
+    products_VariantPriceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - price
+      properties:
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '55000.00'
+          description: Must be greater than zero.
+        reason:
+          type: string
+          maxLength: 255
+          nullable: true
+    products_VariantPriceResponse:
+      type: object
+      required:
+      - variant_id
+      - old_price
+      - new_price
+      - reason
+      properties:
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+        new_price:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    products_VariantStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    products_StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - quantity_change
+      - reason
+      properties:
+        quantity_change:
+          type: integer
+          description: Non-zero signed stock adjustment. Negative values reduce stock.
+          not:
+            enum:
+            - 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+    products_StockAdjustmentResponse:
+      type: object
+      required:
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      properties:
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    products_ImageUploadResponse:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      - is_primary
+      - display_order
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    products_ImageMetadataUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        alt_text:
+          type: string
+          minLength: 1
+        display_order:
+          type: integer
+          minimum: 0
+        is_primary:
+          type: boolean
+    products_PriceHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - old_price
+      - new_price
+      - changed_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+          example: '50000.00'
+        new_price:
+          type: string
+          example: '55000.00'
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+          description: ID of the admin who changed the price.
+        created_at:
+          type: string
+          format: date-time
+    products_PaginatedPriceHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/products_PriceHistoryEntry'
+    products_StockAdjustmentHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+          description: ID of the admin who performed the adjustment.
+        created_at:
+          type: string
+          format: date-time
+    products_PaginatedStockAdjustmentHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/products_StockAdjustmentHistoryEntry'
+    cart_Money:
+      type: string
+      pattern: ^\d+\.\d{2}$
+      example: '185000.00'
+      description: Decimal monetary value serialized as a string with two fractional digits.
+    cart_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        unavailable_items:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/cart_UnavailableCheckoutItem'
+    cart_CartAddRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - variant_id
+      - quantity
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+          example: 42
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+    cart_CartQuantityUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - quantity
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+    cart_CartProductSummary:
+      type: object
+      required:
+      - id
+      - name
+      - image_url
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Suitable primary product image URL, or null when no suitable image exists.
+    cart_CartVariantSummary:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - condition_grade
+      - condition_description
+      - price
+      - product
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          $ref: '#/components/schemas/cart_Money'
+        product:
+          $ref: '#/components/schemas/cart_CartProductSummary'
+    cart_CartAvailability:
+      type: string
+      enum:
+      - available
+      - out_of_stock
+      - insufficient_stock
+      - unavailable
+    cart_CheckoutBlocker:
+      type: object
+      required:
+      - cart_item_id
+      - code
+      - message
+      properties:
+        cart_item_id:
+          type: integer
+          nullable: true
+          description: Null for a cart-level blocker such as EMPTY_CART.
+        code:
+          type: string
+          enum:
+          - OUT_OF_STOCK
+          - INSUFFICIENT_STOCK
+          - PRODUCT_UNAVAILABLE
+          - EMPTY_CART
+        message:
+          type: string
+    cart_CartItem:
+      type: object
+      required:
+      - id
+      - variant
+      - quantity
+      - line_total
+      - available_stock
+      - availability
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant:
+          $ref: '#/components/schemas/cart_CartVariantSummary'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          nullable: true
+          description: Current variant price multiplied by quantity only when availability is available; otherwise
+            null.
+          example: '370000.00'
+        available_stock:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Current stock when product and variant are active; null if either is inactive/unavailable.
+        availability:
+          $ref: '#/components/schemas/cart_CartAvailability'
+    cart_CartResponse:
+      type: object
+      required:
+      - items
+      - item_count
+      - available_item_count
+      - unavailable_items_count
+      - subtotal
+      - checkout_eligible
+      - checkout_blockers
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/cart_CartItem'
+        item_count:
+          type: integer
+          minimum: 0
+          description: Sum of quantities across all rows, including unavailable rows.
+        available_item_count:
+          type: integer
+          minimum: 0
+          description: Sum of quantities on rows whose availability is available.
+        unavailable_items_count:
+          type: integer
+          minimum: 0
+          description: Number of unavailable rows, not the sum of their quantities.
+        subtotal:
+          $ref: '#/components/schemas/cart_Money'
+        checkout_eligible:
+          type: boolean
+          description: True only when at least one available item exists and no unavailable rows remain.
+        checkout_blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/cart_CheckoutBlocker'
+    cart_WishlistAddRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - product_id
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+          example: 8
+    cart_WishlistItem:
+      type: object
+      required:
+      - id
+      - product_id
+      - product_name
+      - image_url
+      - is_available
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_id:
+          type: integer
+          readOnly: true
+        product_name:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+        is_available:
+          type: boolean
+          description: True when the product is active/not deleted and has at least one active variant; stock does
+            not affect this flag.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    cart_WishlistResponse:
+      type: object
+      required:
+      - count
+      - items
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/cart_WishlistItem'
+    cart_WishlistAddResponse:
+      type: object
+      required:
+      - added
+      - item
+      properties:
+        added:
+          type: boolean
+          description: True only when this request created a new wishlist row.
+        item:
+          $ref: '#/components/schemas/cart_WishlistItem'
+    cart_UnavailableCheckoutItem:
+      type: object
+      required:
+      - cart_item_id
+      - product_name
+      - availability
+      properties:
+        cart_item_id:
+          type: integer
+        product_name:
+          type: string
+        availability:
+          type: string
+          enum:
+          - out_of_stock
+          - insufficient_stock
+          - unavailable
+    checkout_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: STOCK_CHANGED
+        message:
+          type: string
+          example: One or more items no longer have sufficient stock.
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        details:
+          type: object
+          additionalProperties: true
+    checkout_CheckoutQuoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - address_id
+      properties:
+        address_id:
+          type: integer
+          minimum: 1
+          description: ID of a saved address belonging to the authenticated customer.
+    checkout_AddressSnapshot:
+      type: object
+      required:
+      - recipient_name
+      - phone
+      - address_line1
+      - city
+      - state
+      - pincode
+      properties:
+        recipient_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 20
+        address_line1:
+          type: string
+          maxLength: 255
+        address_line2:
+          type: string
+          nullable: true
+          maxLength: 255
+        landmark:
+          type: string
+          nullable: true
+          maxLength: 150
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        pincode:
+          type: string
+          maxLength: 10
+    checkout_CheckoutAddress:
+      allOf:
+      - $ref: '#/components/schemas/checkout_AddressSnapshot'
+      - type: object
+        required:
+        - id
+        properties:
+          id:
+            type: integer
+            readOnly: true
+    checkout_QuoteItem:
+      type: object
+      required:
+      - cart_item_id
+      - variant_id
+      - product_name
+      - variant_name
+      - sku
+      - condition
+      - unit_price
+      - quantity
+      - line_total
+      properties:
+        cart_item_id:
+          type: integer
+        variant_id:
+          type: integer
+        product_name:
+          type: string
+        variant_name:
+          type: string
+        sku:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        unit_price:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          example: '185000.00'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          example: '370000.00'
+    checkout_ShippingQuote:
+      type: object
+      required:
+      - distance_km
+      - charge
+      properties:
+        distance_km:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          example: '12.40'
+          description: Server-calculated distance; never client supplied.
+        charge:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          example: '250.00'
+    checkout_CheckoutQuote:
+      type: object
+      required:
+      - quote_token
+      - expires_at
+      - currency
+      - address
+      - items
+      - item_count
+      - subtotal
+      - shipping
+      - discount_amount
+      - total_amount
+      - quoted_at
+      properties:
+        quote_token:
+          type: string
+          minLength: 1
+          description: Signed token bound to the customer, address, cart, prices and shipping result.
+        expires_at:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          enum:
+          - INR
+        address:
+          allOf:
+          - $ref: '#/components/schemas/checkout_CheckoutAddress'
+          description: Selected owned address at quote time.
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/checkout_QuoteItem'
+        item_count:
+          type: integer
+          minimum: 1
+          description: Sum of quantities across cart rows.
+        subtotal:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        shipping:
+          $ref: '#/components/schemas/checkout_ShippingQuote'
+        discount_amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+          example: '0.00'
+        total_amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        quoted_at:
+          type: string
+          format: date-time
+    checkout_PlaceOrderRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - quote_token
+      - payment_method
+      properties:
+        quote_token:
+          type: string
+          minLength: 1
+        payment_method:
+          type: string
+          enum:
+          - cod
+          - razorpay
+    checkout_OrderItemSnapshot:
+      type: object
+      required:
+      - id
+      - variant_id
+      - product_name
+      - variant_name
+      - condition
+      - sku
+      - unit_price
+      - quantity
+      - line_total
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+        product_name:
+          type: string
+        variant_name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        sku:
+          type: string
+        unit_price:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          type: string
+          pattern: ^\d+\.\d{2}$
+    checkout_PaymentSummary:
+      type: object
+      required:
+      - id
+      - method
+      - status
+      - amount
+      properties:
+        id:
+          type: integer
+        method:
+          type: string
+          enum:
+          - cod
+          - razorpay
+        status:
+          type: string
+          enum:
+          - pending
+          - completed
+          - failed
+          - partially_refunded
+          - refunded
+        amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+    checkout_PlacedOrder:
+      type: object
+      required:
+      - id
+      - order_number
+      - status
+      - payment_status
+      - payment_method
+      - currency
+      - subtotal
+      - shipping_charge
+      - discount_amount
+      - total_amount
+      - shipping_address
+      - items
+      - payment
+      - next_action
+      - created_at
+      properties:
+        id:
+          type: integer
+        order_number:
+          type: string
+          maxLength: 40
+        status:
+          type: string
+          enum:
+          - pending_payment
+          - confirmed
+          - shipped
+          - out_for_delivery
+          - delivered
+          - cancellation_requested
+          - cancelled
+          - return_requested
+          - returned
+        payment_status:
+          type: string
+          enum:
+          - pending
+          - completed
+          - failed
+          - partially_refunded
+          - refunded
+        payment_method:
+          type: string
+          enum:
+          - cod
+          - razorpay
+        currency:
+          type: string
+          enum:
+          - INR
+        subtotal:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        shipping_charge:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        discount_amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        total_amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        shipping_address:
+          $ref: '#/components/schemas/checkout_AddressSnapshot'
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/checkout_OrderItemSnapshot'
+        payment:
+          $ref: '#/components/schemas/checkout_PaymentSummary'
+        next_action:
+          type: string
+          enum:
+          - view_order
+          - initiate_razorpay_payment
+        created_at:
+          type: string
+          format: date-time
+    orders_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: PAYMENT_SIGNATURE_INVALID
+        message:
+          type: string
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    orders_OrderStatus:
+      type: string
+      enum:
+      - pending_payment
+      - confirmed
+      - shipped
+      - out_for_delivery
+      - delivered
+      - cancellation_requested
+      - cancelled
+      - return_requested
+      - returned
+    orders_PaymentStatus:
+      type: string
+      enum:
+      - pending
+      - completed
+      - failed
+      - partially_refunded
+      - refunded
+    orders_PaymentMethod:
+      type: string
+      enum:
+      - cod
+      - razorpay
+    orders_Money:
+      type: string
+      pattern: ^\d+\.\d{2}$
+      example: '185250.00'
+    orders_OrderSummary:
+      type: object
+      required:
+      - id
+      - order_number
+      - status
+      - payment_status
+      - payment_method
+      - currency
+      - subtotal
+      - shipping_charge
+      - discount_amount
+      - total_amount
+      - item_count
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        order_number:
+          type: string
+          readOnly: true
+          maxLength: 40
+        status:
+          $ref: '#/components/schemas/orders_OrderStatus'
+        payment_status:
+          $ref: '#/components/schemas/orders_PaymentStatus'
+        payment_method:
+          $ref: '#/components/schemas/orders_PaymentMethod'
+        currency:
+          type: string
+          enum:
+          - INR
+        subtotal:
+          $ref: '#/components/schemas/orders_Money'
+        shipping_charge:
+          $ref: '#/components/schemas/orders_Money'
+        discount_amount:
+          $ref: '#/components/schemas/orders_Money'
+        total_amount:
+          $ref: '#/components/schemas/orders_Money'
+        item_count:
+          type: integer
+          minimum: 1
+          description: Sum of order item quantities.
+        created_at:
+          type: string
+          format: date-time
+    orders_OrderListResponse:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/orders_OrderSummary'
+    orders_ShippingAddressSnapshot:
+      type: object
+      required:
+      - recipient_name
+      - phone
+      - address_line1
+      - city
+      - state
+      - pincode
+      properties:
+        recipient_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 20
+        address_line1:
+          type: string
+          maxLength: 255
+        address_line2:
+          type: string
+          nullable: true
+        landmark:
+          type: string
+          nullable: true
+          maxLength: 150
+        city:
+          type: string
+          maxLength: 100
+        state:
+          type: string
+          maxLength: 100
+        pincode:
+          type: string
+          maxLength: 10
+    orders_OrderItemSnapshot:
+      type: object
+      required:
+      - id
+      - variant_id
+      - product_name
+      - variant_name
+      - condition
+      - sku
+      - unit_price
+      - quantity
+      - line_total
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+        product_name:
+          type: string
+          maxLength: 150
+        variant_name:
+          type: string
+          maxLength: 150
+        condition:
+          type: string
+          enum:
+          - new
+          - used
+          - pre_owned
+          description: Stored purchase-time condition value; reconcile ERD and Products API enum naming before migrations.
+        sku:
+          type: string
+          maxLength: 80
+        unit_price:
+          $ref: '#/components/schemas/orders_Money'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          $ref: '#/components/schemas/orders_Money'
+    orders_OrderStatusHistoryEntry:
+      type: object
+      required:
+      - id
+      - new_status
+      - created_at
+      properties:
+        id:
+          type: integer
+        old_status:
+          allOf:
+          - $ref: '#/components/schemas/orders_OrderStatus'
+          nullable: true
+        new_status:
+          $ref: '#/components/schemas/orders_OrderStatus'
+        note:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    orders_OrderDetail:
+      allOf:
+      - $ref: '#/components/schemas/orders_OrderSummary'
+      - type: object
+        required:
+        - distance_km
+        - shipping_address
+        - items
+        - status_history
+        - updated_at
+        properties:
+          distance_km:
+            type: string
+            nullable: true
+            pattern: ^\d+(\.\d{1,2})?$
+          shipping_address:
+            $ref: '#/components/schemas/orders_ShippingAddressSnapshot'
+          items:
+            type: array
+            minItems: 1
+            items:
+              $ref: '#/components/schemas/orders_OrderItemSnapshot'
+          status_history:
+            type: array
+            items:
+              $ref: '#/components/schemas/orders_OrderStatusHistoryEntry'
+          updated_at:
+            type: string
+            format: date-time
+    orders_CancelRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    orders_CancelRequestResponse:
+      type: object
+      required:
+      - order_id
+      - order_number
+      - status
+      - message
+      - requested_at
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        status:
+          type: string
+          enum:
+          - cancellation_requested
+        message:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+    orders_PaymentAttempt:
+      type: object
+      required:
+      - id
+      - method
+      - status
+      - amount
+      - created_at
+      properties:
+        id:
+          type: integer
+        method:
+          $ref: '#/components/schemas/orders_PaymentMethod'
+        status:
+          $ref: '#/components/schemas/orders_PaymentStatus'
+        amount:
+          $ref: '#/components/schemas/orders_Money'
+        provider_order_id:
+          type: string
+          nullable: true
+        provider_payment_id:
+          type: string
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+    orders_PaymentAttemptList:
+      type: object
+      required:
+      - order_id
+      - order_number
+      - payment_status
+      - currency
+      - attempts
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        payment_status:
+          $ref: '#/components/schemas/orders_PaymentStatus'
+        currency:
+          type: string
+          enum:
+          - INR
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/orders_PaymentAttempt'
+    orders_RazorpayCreateResponse:
+      type: object
+      required:
+      - payment_attempt_id
+      - order_id
+      - order_number
+      - method
+      - status
+      - provider
+      - provider_order_id
+      - key_id
+      - amount
+      - currency
+      properties:
+        payment_attempt_id:
+          type: integer
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        method:
+          type: string
+          enum:
+          - razorpay
+        status:
+          $ref: '#/components/schemas/orders_PaymentStatus'
+        provider:
+          type: string
+          enum:
+          - razorpay
+        provider_order_id:
+          type: string
+        key_id:
+          type: string
+          description: Public Razorpay Key ID only; never expose the Key Secret.
+        amount:
+          type: integer
+          minimum: 1
+          description: Amount in INR paise (smallest currency sub-unit).
+        currency:
+          type: string
+          enum:
+          - INR
+    orders_RazorpayVerifyRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - razorpay_order_id
+      - razorpay_payment_id
+      - razorpay_signature
+      properties:
+        razorpay_order_id:
+          type: string
+          maxLength: 150
+        razorpay_payment_id:
+          type: string
+          maxLength: 150
+        razorpay_signature:
+          type: string
+          minLength: 1
+    orders_PaymentVerifyResponse:
+      type: object
+      required:
+      - order_id
+      - order_number
+      - payment_attempt_id
+      - payment_status
+      - order_status
+      - message
+      properties:
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        payment_attempt_id:
+          type: integer
+        payment_status:
+          $ref: '#/components/schemas/orders_PaymentStatus'
+        order_status:
+          $ref: '#/components/schemas/orders_OrderStatus'
+        provider_payment_id:
+          type: string
+          nullable: true
+        message:
+          type: string
+    orders_WebhookAck:
+      type: object
+      required:
+      - received
+      - duplicate
+      properties:
+        received:
+          type: boolean
+          enum:
+          - true
+        duplicate:
+          type: boolean
+    admin_Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    admin_Brand:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          example: Canon
+    admin_ImageSummary:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    admin_VariantPublic:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    admin_VariantCard:
+      type: object
+      required:
+      - id
+      - name
+      - condition
+      - price
+      - stock
+      - is_in_stock
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        is_in_stock:
+          type: boolean
+    admin_ProductCard:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - starting_price
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        starting_price:
+          type: string
+          description: Lowest price among the variants included in this result.
+        primary_image:
+          allOf:
+          - $ref: '#/components/schemas/admin_ImageSummary'
+          nullable: true
+        variants:
+          type: array
+          description: Active variants matching the supplied variant filters; all active variants when no variant
+            filters are supplied.
+          items:
+            $ref: '#/components/schemas/admin_VariantCard'
+    admin_PaginatedProducts:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_ProductCard'
+    admin_ProductDetail:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - images
+      - variants
+      properties:
+        id:
+          type: integer
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        images:
+          type: array
+          description: Product-level images and images belonging to active variants only.
+          items:
+            $ref: '#/components/schemas/admin_ImageSummary'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_VariantPublic'
+    admin_ProductCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - category_id
+      - name
+      - brand
+      - description
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          minLength: 1
+    admin_ProductUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        category_id:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        brand:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+    admin_ProductAdminSummary:
+      type: object
+      required:
+      - id
+      - category_id
+      - name
+      - brand
+      - description
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        category_id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: string
+        description:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    admin_ProductStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    admin_VariantCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - condition
+      - price
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants; not required for new variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition is pre_owned and condition_grade is poor.
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '50000.00'
+          description: Must be greater than zero.
+    admin_VariantAdmin:
+      type: object
+      required:
+      - id
+      - product_id
+      - name
+      - condition
+      - price
+      - stock
+      - stock_keeping_unit
+      - is_active
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_id:
+          type: integer
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+          - new
+          - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          type: string
+          example: '50000.00'
+        stock:
+          type: integer
+          minimum: 0
+        stock_keeping_unit:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    admin_VariantUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+          - excellent
+          - good
+          - fair
+          - poor
+          description: Required for pre_owned variants.
+        condition_description:
+          type: string
+          nullable: true
+          maxLength: 300
+          description: Required when condition_grade is poor for a pre_owned variant.
+    admin_VariantPriceRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - price
+      properties:
+        price:
+          type: string
+          pattern: ^[0-9]+(\.[0-9]{1,2})?$
+          example: '55000.00'
+          description: Must be greater than zero.
+        reason:
+          type: string
+          maxLength: 255
+          nullable: true
+    admin_VariantPriceResponse:
+      type: object
+      required:
+      - variant_id
+      - old_price
+      - new_price
+      - reason
+      properties:
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+        new_price:
+          type: string
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    admin_VariantStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - is_active
+      properties:
+        is_active:
+          type: boolean
+    admin_StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - quantity_change
+      - reason
+      properties:
+        quantity_change:
+          type: integer
+          description: Non-zero signed stock adjustment. Negative values reduce stock.
+          not:
+            enum:
+            - 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 255
+    admin_StockAdjustmentResponse:
+      type: object
+      required:
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      properties:
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    admin_ImageUploadResponse:
+      type: object
+      required:
+      - id
+      - url
+      - alt_text
+      - is_primary
+      - display_order
+      properties:
+        id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        url:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+        is_primary:
+          type: boolean
+        display_order:
+          type: integer
+    admin_ImageMetadataUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        alt_text:
+          type: string
+          minLength: 1
+        display_order:
+          type: integer
+          minimum: 0
+        is_primary:
+          type: boolean
+    admin_PriceHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - old_price
+      - new_price
+      - changed_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        old_price:
+          type: string
+          example: '50000.00'
+        new_price:
+          type: string
+          example: '55000.00'
+        reason:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+          description: ID of the admin who changed the price.
+        created_at:
+          type: string
+          format: date-time
+    admin_PaginatedPriceHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_PriceHistoryEntry'
+    admin_StockAdjustmentHistoryEntry:
+      type: object
+      required:
+      - id
+      - variant_id
+      - quantity_change
+      - stock_before
+      - stock_after
+      - reason
+      - adjusted_by
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant_id:
+          type: integer
+        quantity_change:
+          type: integer
+        stock_before:
+          type: integer
+          minimum: 0
+        stock_after:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+        adjusted_by:
+          type: integer
+          description: ID of the admin who performed the adjustment.
+        created_at:
+          type: string
+          format: date-time
+    admin_PaginatedStockAdjustmentHistory:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_StockAdjustmentHistoryEntry'
+    admin_AdminCustomerSummary:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - role
+      - is_blocked
+      - email_verified
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        phone:
+          type: string
+          nullable: true
+          maxLength: 20
+        role:
+          type: string
+          enum:
+          - customer
+          - admin
+        is_blocked:
+          type: boolean
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    admin_AdminCustomerDetail:
+      allOf:
+      - $ref: '#/components/schemas/admin_AdminCustomerSummary'
+      - type: object
+        properties:
+          updated_at:
+            type: string
+            format: date-time
+            nullable: true
+          order_count:
+            type: integer
+            minimum: 0
+          completed_order_count:
+            type: integer
+            minimum: 0
+          last_order_at:
+            type: string
+            format: date-time
+            nullable: true
+    admin_PaginatedAdminCustomers:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_AdminCustomerSummary'
+    admin_CategoryAdmin:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - is_active
+      - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+    admin_CategoryCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - slug
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+    admin_CategoryUpdateRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+    admin_PaginatedCategories:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_CategoryAdmin'
+    admin_OrderStatus:
+      type: string
+      enum:
+      - pending_payment
+      - confirmed
+      - shipped
+      - out_for_delivery
+      - delivered
+      - cancellation_requested
+      - cancelled
+      - return_requested
+      - returned
+    admin_PaymentStatus:
+      type: string
+      enum:
+      - pending
+      - completed
+      - failed
+      - partially_refunded
+      - refunded
+    admin_AdminOrderSummary:
+      type: object
+      required:
+      - id
+      - order_number
+      - customer
+      - status
+      - payment_status
+      - total_amount
+      - created_at
+      properties:
+        id:
+          type: integer
+        order_number:
+          type: string
+          maxLength: 40
+        customer:
+          type: object
+          required:
+          - id
+          - name
+          - email
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+        status:
+          $ref: '#/components/schemas/admin_OrderStatus'
+        payment_status:
+          $ref: '#/components/schemas/admin_PaymentStatus'
+        total_amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        created_at:
+          type: string
+          format: date-time
+    admin_AdminOrderDetail:
+      allOf:
+      - $ref: '#/components/schemas/admin_AdminOrderSummary'
+      - type: object
+        required:
+        - subtotal
+        - shipping_charge
+        - discount_amount
+        - items
+        - shipping_address
+        - payments
+        - status_history
+        properties:
+          subtotal:
+            type: string
+            pattern: ^\d+\.\d{2}$
+          shipping_charge:
+            type: string
+            pattern: ^\d+\.\d{2}$
+          discount_amount:
+            type: string
+            pattern: ^\d+\.\d{2}$
+          distance_km:
+            type: string
+            nullable: true
+          items:
+            type: array
+            items:
+              type: object
+              required:
+              - id
+              - variant_id
+              - product_name
+              - variant_name
+              - condition
+              - sku
+              - unit_price
+              - quantity
+              - line_total
+              properties:
+                id:
+                  type: integer
+                variant_id:
+                  type: integer
+                product_name:
+                  type: string
+                variant_name:
+                  type: string
+                condition:
+                  type: string
+                sku:
+                  type: string
+                unit_price:
+                  type: string
+                  pattern: ^\d+\.\d{2}$
+                quantity:
+                  type: integer
+                  minimum: 1
+                line_total:
+                  type: string
+                  pattern: ^\d+\.\d{2}$
+          shipping_address:
+            type: object
+            description: Immutable snapshot from orders table.
+            properties:
+              recipient_name:
+                type: string
+              phone:
+                type: string
+              address_line1:
+                type: string
+              address_line2:
+                type: string
+                nullable: true
+              landmark:
+                type: string
+                nullable: true
+              city:
+                type: string
+              state:
+                type: string
+              pincode:
+                type: string
+          payments:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: integer
+                method:
+                  type: string
+                  enum:
+                  - cod
+                  - razorpay
+                status:
+                  $ref: '#/components/schemas/admin_PaymentStatus'
+                amount:
+                  type: string
+                  pattern: ^\d+\.\d{2}$
+                provider_order_id:
+                  type: string
+                  nullable: true
+                provider_payment_id:
+                  type: string
+                  nullable: true
+                failure_reason:
+                  type: string
+                  nullable: true
+                created_at:
+                  type: string
+                  format: date-time
+                paid_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+          status_history:
+            type: array
+            items:
+              type: object
+              properties:
+                old_status:
+                  $ref: '#/components/schemas/admin_OrderStatus'
+                  nullable: true
+                new_status:
+                  $ref: '#/components/schemas/admin_OrderStatus'
+                changed_by:
+                  type: integer
+                  nullable: true
+                note:
+                  type: string
+                  nullable: true
+                created_at:
+                  type: string
+                  format: date-time
+          cancelled_at:
+            type: string
+            format: date-time
+            nullable: true
+    admin_PaginatedAdminOrders:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_AdminOrderSummary'
+    admin_AdminOrderStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/admin_OrderStatus'
+        note:
+          type: string
+          maxLength: 1000
+    admin_ReturnStatus:
+      type: string
+      enum:
+      - requested
+      - approved
+      - rejected
+      - received_at_warehouse
+      - inspected
+      - completed
+    admin_AdminReturnSummary:
+      type: object
+      required:
+      - id
+      - order_id
+      - order_number
+      - status
+      - requested_at
+      properties:
+        id:
+          type: integer
+        order_id:
+          type: integer
+        order_number:
+          type: string
+        customer_id:
+          type: integer
+        customer_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/admin_ReturnStatus'
+        reason:
+          type: string
+        requested_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+    admin_AdminReturnDetail:
+      allOf:
+      - $ref: '#/components/schemas/admin_AdminReturnSummary'
+      - type: object
+        properties:
+          admin_note:
+            type: string
+            nullable: true
+          approved_at:
+            type: string
+            format: date-time
+            nullable: true
+          received_at_warehouse:
+            type: string
+            format: date-time
+            nullable: true
+          inspected_at:
+            type: string
+            format: date-time
+            nullable: true
+          order_total:
+            type: string
+            pattern: ^\d+\.\d{2}$
+          payment_method:
+            type: string
+            enum:
+            - cod
+            - razorpay
+            nullable: true
+          payment_status:
+            $ref: '#/components/schemas/admin_PaymentStatus'
+            nullable: true
+          restockable:
+            type: boolean
+            nullable: true
+            description: Recommended field requiring ERD addition; whether returned units may re-enter stock.
+          refunds:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: integer
+                payment_id:
+                  type: integer
+                amount:
+                  type: string
+                  pattern: ^\d+\.\d{2}$
+                status:
+                  type: string
+                  enum:
+                  - pending
+                  - processed
+                  - failed
+                refund_reference:
+                  type: string
+                  nullable: true
+                processed_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+    admin_PaginatedAdminReturns:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - results
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin_AdminReturnSummary'
+    admin_AdminReturnStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/admin_ReturnStatus'
+        admin_note:
+          type: string
+          maxLength: 2000
+        restockable:
+          type: boolean
+          description: Required only when moving a received return to inspected; recommended ERD addition.
+    admin_AdminRefundCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - payment_id
+      properties:
+        payment_id:
+          type: integer
+          minimum: 1
+          description: Must identify the successful payment attempt for this order. Amount is calculated by the
+            backend; client cannot choose it.
+        reason:
+          type: string
+          maxLength: 500
+    admin_AdminRefundResponse:
+      type: object
+      required:
+      - id
+      - return_request_id
+      - payment_id
+      - amount
+      - status
+      - created_at
+      properties:
+        id:
+          type: integer
+        return_request_id:
+          type: integer
+        payment_id:
+          type: integer
+        amount:
+          type: string
+          pattern: ^\d+\.\d{2}$
+        status:
+          type: string
+          enum:
+          - pending
+          - processed
+          - failed
+        refund_reference:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        processed_at:
+          type: string
+          format: date-time
+          nullable: true
+    admin_AdminCustomerStatusResponse:
+      type: object
+      required:
+      - id
+      - is_blocked
+      properties:
+        id:
+          type: integer
+        is_blocked:
+          type: boolean
+        message:
+          type: string
+  responses:
+    BadRequest:
+      description: Invalid input or failed business validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid authentication.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated user lacks the required role or account is blocked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource does not exist or is not visible to this user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Resource state, stock or idempotency conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    auth_BadRequest:
+      description: Invalid request or verification code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/auth_Error'
+    auth_Unauthorized:
+      description: Invalid credentials or token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/auth_Error'
+    auth_Forbidden:
+      description: Account is not allowed to authenticate.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/auth_Error'
+    auth_Conflict:
+      description: Email already exists.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/auth_Error'
+    auth_TooManyRequests:
+      description: OTP or authentication rate limit exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/auth_Error'
+    products_BadRequest:
+      description: Validation failed or activation/deletion rule was not satisfied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_Unauthorized:
+      description: Missing, invalid or expired access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_Forbidden:
+      description: Authenticated user is not permitted to use this admin endpoint.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_NotFound:
+      description: Resource does not exist or is not publicly available.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_Conflict:
+      description: Resource state or uniqueness conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_FileTooLarge:
+      description: Uploaded file exceeds the configured upload limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_UnsupportedMediaType:
+      description: Uploaded file is not an accepted image media type.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    products_InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/products_Error'
+    cart_BadRequest:
+      description: Invalid request body or field validation error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: VALIDATION_ERROR
+            message: Please check the submitted information.
+            field_errors:
+              quantity:
+              - Quantity must be a positive integer.
+    cart_Unauthorized:
+      description: Missing, invalid or expired JWT access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: AUTHENTICATION_REQUIRED
+            message: Authentication credentials were not provided or are invalid.
+    cart_Forbidden:
+      description: Authenticated user is not permitted to use customer commerce endpoints, or the account is blocked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: PERMISSION_DENIED
+            message: You do not have permission to perform this action.
+    cart_NotFound:
+      description: Requested resource does not exist within the customer's permitted scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: NOT_FOUND
+            message: The requested resource was not found.
+    cart_Conflict:
+      description: Stock conflict, unavailable product/variant, or other state conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          examples:
+            insufficientStock:
+              value:
+                code: INSUFFICIENT_STOCK
+                message: The requested quantity is unavailable.
+                field_errors:
+                  quantity:
+                  - Only 2 units are currently available.
+            outOfStock:
+              value:
+                code: OUT_OF_STOCK
+                message: This variant is currently out of stock.
+            productUnavailable:
+              value:
+                code: PRODUCT_UNAVAILABLE
+                message: This product or variant is no longer available.
+            checkoutBlocked:
+              value:
+                code: CART_CONTAINS_UNAVAILABLE_ITEMS
+                message: Remove unavailable items before proceeding to checkout.
+                unavailable_items:
+                - cart_item_id: 13
+                  product_name: Canon RF 70-200mm
+                  availability: out_of_stock
+    cart_TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: TOO_MANY_REQUESTS
+            message: Too many requests. Please try again later.
+    cart_InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/cart_Error'
+          example:
+            code: INTERNAL_ERROR
+            message: An unexpected error occurred.
+    checkout_BadRequest:
+      description: Invalid request or field validation failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    checkout_Unauthorized:
+      description: Missing, invalid or expired access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    checkout_Forbidden:
+      description: Account blocked or role not permitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    checkout_NotFound:
+      description: Address does not exist or does not belong to the customer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    checkout_TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    checkout_InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/checkout_Error'
+    orders_BadRequest:
+      description: Invalid request data.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    orders_Unauthorized:
+      description: Missing, invalid or expired customer access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    orders_Forbidden:
+      description: Account is blocked or the authenticated role is not permitted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    orders_NotFound:
+      description: Order is missing or does not belong to the authenticated customer.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    orders_TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    orders_InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/orders_Error'
+    admin_BadRequest:
+      description: Validation failed or activation/deletion rule was not satisfied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_Unauthorized:
+      description: Missing, invalid or expired access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_Forbidden:
+      description: Authenticated user is not permitted to use this admin endpoint.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_NotFound:
+      description: Resource does not exist or is not publicly available.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_Conflict:
+      description: Resource state or uniqueness conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_FileTooLarge:
+      description: Uploaded file exceeds the configured upload limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_UnsupportedMediaType:
+      description: Uploaded file is not an accepted image media type.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_Error'
+    admin_CustomersPage:
+      description: Customer page returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_PaginatedAdminCustomers'
+    admin_Customer:
+      description: Customer detail returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_AdminCustomerDetail'
+    admin_CustomerStatus:
+      description: Customer account status updated.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_AdminCustomerStatusResponse'
+    admin_CategoriesPage:
+      description: Category page returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_PaginatedCategories'
+    admin_Category:
+      description: Category returned or created/updated.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_CategoryAdmin'
+    admin_OrdersPage:
+      description: Admin order page returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_PaginatedAdminOrders'
+    admin_Order:
+      description: Admin order detail returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_AdminOrderDetail'
+    admin_ReturnsPage:
+      description: Admin return queue returned.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_PaginatedAdminReturns'
+    admin_Return:
+      description: Admin return detail or status updated.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_AdminReturnDetail'
+    admin_Refund:
+      description: Refund record created.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/admin_AdminRefundResponse'
+x-source-contracts:
+- name: Authentication API
+  version: 0.3.0 OpenAPI / 0.4.0 Markdown
+  file: LensMarket_Authentication_API_Contract_v0.4.md
+- name: Products API
+  version: 0.2.0
+  file: LensMarket_Products_API_v0.2.md
+- name: Cart & Wishlist API
+  version: 0.1.0
+  file: LensMarket_Cart_Wishlist_API_v0.1.md
+- name: Checkout API
+  version: 0.1.0
+  file: LensMarket_Checkout_API_v0.1.md
+- name: Orders & Payments API
+  version: 0.1.0
+  file: LensMarket_Orders_Payments_API_v0.1.md
+- name: Admin Management API
+  version: 0.1.0
+  file: LensMarket_Admin_Management_API_v0.1.md
+- name: Provisional profile/address/customer-return baseline
+  version: legacy
+  file: LensMarket_OpenAPI.yaml
+- name: Public category description
+  version: 0.7.0
+  file: LensMarket_API_Documentation_v0.7.md

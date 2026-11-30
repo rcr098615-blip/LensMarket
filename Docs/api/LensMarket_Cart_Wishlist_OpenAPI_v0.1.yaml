@@ -1,0 +1,704 @@
+openapi: 3.0.3
+info:
+  title: LensMarket Cart & Wishlist API
+  version: 0.1.0
+  description: >-
+    Planning contract for customer cart and wishlist operations. Cart prices and
+    availability are derived from current backend product, variant and inventory
+    data. Unavailable cart rows are retained, excluded from subtotal and block
+    checkout until removed. These endpoints are not yet implemented or tested.
+servers:
+  - url: http://localhost:8000/api
+    description: Local development
+tags:
+  - name: Cart
+    description: Authenticated customer cart operations
+  - name: Wishlist
+    description: Authenticated customer wishlist operations
+paths:
+  /cart/:
+    get:
+      tags:
+        - Cart
+      summary: Retrieve the current customer's cart
+      description: >-
+        Returns all cart rows owned by the authenticated customer, including
+        rows that have become unavailable. Availability, current prices, line
+        totals and summary values are calculated from current backend data.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cart and calculated summary returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Cart
+      summary: Clear the current customer's cart
+      description: >-
+        Deletes all cart rows owned by the authenticated customer, including
+        unavailable rows. Does not modify inventory or wishlist records.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Cart cleared. An already-empty cart also returns 204.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /cart/items/:
+    post:
+      tags:
+        - Cart
+      summary: Add a variant to the cart
+      description: >-
+        Creates a cart row when the variant is not already present. When the
+        same variant already exists, increments its stored quantity by the
+        requested quantity. The combined quantity must not exceed current
+        stock. The backend returns the complete updated cart representation.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartAddRequest'
+            examples:
+              addTwo:
+                value:
+                  variant_id: 42
+                  quantity: 2
+      responses:
+        '200':
+          description: Existing cart row incremented; updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '201':
+          description: New cart row created; updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /cart/items/{item_id}/:
+    parameters:
+      - name: item_id
+        in: path
+        required: true
+        description: Cart row ID. The row must belong to the authenticated customer.
+        schema:
+          type: integer
+          minimum: 1
+    patch:
+      tags:
+        - Cart
+      summary: Replace a cart row's quantity
+      description: >-
+        Replaces the stored quantity; it does not increment it. The row must
+        belong to the authenticated customer. Current product status, variant
+        status and stock are revalidated. An unavailable row can still be
+        removed, but cannot be updated while its product or variant is inactive.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartQuantityUpdateRequest'
+            examples:
+              setQuantity:
+                value:
+                  quantity: 3
+      responses:
+        '200':
+          description: Quantity updated; complete updated cart returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags:
+        - Cart
+      summary: Remove a cart row
+      description: >-
+        Removes one row owned by the authenticated customer. Removal is allowed
+        even when the related product or variant is inactive. Does not modify stock.
+      security:
+        - BearerAuth: []
+      responses:
+        '204':
+          description: Cart row removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /wishlist/:
+    get:
+      tags:
+        - Wishlist
+      summary: Retrieve the current customer's wishlist
+      description: >-
+        Returns wishlist rows owned by the authenticated customer. Products
+        that later become unavailable remain in the wishlist and are returned
+        with is_available=false. Availability requires an active product and
+        at least one active variant; stock is not part of this product-level test.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Wishlist returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /wishlist/items/:
+    post:
+      tags:
+        - Wishlist
+      summary: Add a product to the wishlist
+      description: >-
+        Adds a product-level wishlist row. A new save requires an active
+        product with at least one active variant. Active variants may have zero
+        stock. Adding an already-saved product is idempotent and returns the
+        existing item instead of creating a duplicate.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WishlistAddRequest'
+            examples:
+              saveProduct:
+                value:
+                  product_id: 8
+      responses:
+        '200':
+          description: Product was already saved; existing wishlist item returned with added=false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistAddResponse'
+        '201':
+          description: Product saved; wishlist item returned with added=true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistAddResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /wishlist/items/{product_id}/:
+    delete:
+      tags:
+        - Wishlist
+      summary: Remove a product from the wishlist
+      description: >-
+        Deletes the wishlist row matching the authenticated customer and product
+        ID. Removal is allowed even if the product is no longer available.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: product_id
+          in: path
+          required: true
+          description: Product ID saved in the customer's wishlist.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Wishlist row removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Money:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      example: '185000.00'
+      description: Decimal monetary value serialized as a string with two fractional digits.
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: Please check the submitted information.
+        field_errors:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        unavailable_items:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/UnavailableCheckoutItem'
+
+    CartAddRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - variant_id
+        - quantity
+      properties:
+        variant_id:
+          type: integer
+          minimum: 1
+          example: 42
+        quantity:
+          type: integer
+          minimum: 1
+          example: 2
+
+    CartQuantityUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - quantity
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          example: 3
+
+    CartProductSummary:
+      type: object
+      required:
+        - id
+        - name
+        - image_url
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Suitable primary product image URL, or null when no suitable image exists.
+
+    CartVariantSummary:
+      type: object
+      required:
+        - id
+        - name
+        - condition
+        - condition_grade
+        - condition_description
+        - price
+        - product
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+        condition:
+          type: string
+          enum:
+            - new
+            - pre_owned
+        condition_grade:
+          type: string
+          nullable: true
+          enum:
+            - excellent
+            - good
+            - fair
+            - poor
+        condition_description:
+          type: string
+          nullable: true
+        price:
+          $ref: '#/components/schemas/Money'
+        product:
+          $ref: '#/components/schemas/CartProductSummary'
+
+    CartAvailability:
+      type: string
+      enum:
+        - available
+        - out_of_stock
+        - insufficient_stock
+        - unavailable
+
+    CheckoutBlocker:
+      type: object
+      required:
+        - cart_item_id
+        - code
+        - message
+      properties:
+        cart_item_id:
+          type: integer
+          nullable: true
+          description: Null for a cart-level blocker such as EMPTY_CART.
+        code:
+          type: string
+          enum:
+            - OUT_OF_STOCK
+            - INSUFFICIENT_STOCK
+            - PRODUCT_UNAVAILABLE
+            - EMPTY_CART
+        message:
+          type: string
+
+    CartItem:
+      type: object
+      required:
+        - id
+        - variant
+        - quantity
+        - line_total
+        - available_stock
+        - availability
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        variant:
+          $ref: '#/components/schemas/CartVariantSummary'
+        quantity:
+          type: integer
+          minimum: 1
+        line_total:
+          type: string
+          pattern: '^\d+\.\d{2}$'
+          nullable: true
+          description: Current variant price multiplied by quantity only when availability is available; otherwise null.
+          example: '370000.00'
+        available_stock:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Current stock when product and variant are active; null if either is inactive/unavailable.
+        availability:
+          $ref: '#/components/schemas/CartAvailability'
+
+    CartResponse:
+      type: object
+      required:
+        - items
+        - item_count
+        - available_item_count
+        - unavailable_items_count
+        - subtotal
+        - checkout_eligible
+        - checkout_blockers
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        item_count:
+          type: integer
+          minimum: 0
+          description: Sum of quantities across all rows, including unavailable rows.
+        available_item_count:
+          type: integer
+          minimum: 0
+          description: Sum of quantities on rows whose availability is available.
+        unavailable_items_count:
+          type: integer
+          minimum: 0
+          description: Number of unavailable rows, not the sum of their quantities.
+        subtotal:
+          $ref: '#/components/schemas/Money'
+        checkout_eligible:
+          type: boolean
+          description: True only when at least one available item exists and no unavailable rows remain.
+        checkout_blockers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckoutBlocker'
+
+    WishlistAddRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - product_id
+      properties:
+        product_id:
+          type: integer
+          minimum: 1
+          example: 8
+
+    WishlistItem:
+      type: object
+      required:
+        - id
+        - product_id
+        - product_name
+        - image_url
+        - is_available
+        - created_at
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_id:
+          type: integer
+          readOnly: true
+        product_name:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+        is_available:
+          type: boolean
+          description: True when the product is active/not deleted and has at least one active variant; stock does not affect this flag.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    WishlistResponse:
+      type: object
+      required:
+        - count
+        - items
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WishlistItem'
+
+    WishlistAddResponse:
+      type: object
+      required:
+        - added
+        - item
+      properties:
+        added:
+          type: boolean
+          description: True only when this request created a new wishlist row.
+        item:
+          $ref: '#/components/schemas/WishlistItem'
+
+    UnavailableCheckoutItem:
+      type: object
+      required:
+        - cart_item_id
+        - product_name
+        - availability
+      properties:
+        cart_item_id:
+          type: integer
+        product_name:
+          type: string
+        availability:
+          type: string
+          enum:
+            - out_of_stock
+            - insufficient_stock
+            - unavailable
+
+  responses:
+    BadRequest:
+      description: Invalid request body or field validation error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: VALIDATION_ERROR
+            message: Please check the submitted information.
+            field_errors:
+              quantity:
+                - Quantity must be a positive integer.
+
+    Unauthorized:
+      description: Missing, invalid or expired JWT access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: AUTHENTICATION_REQUIRED
+            message: Authentication credentials were not provided or are invalid.
+
+    Forbidden:
+      description: Authenticated user is not permitted to use customer commerce endpoints, or the account is blocked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: PERMISSION_DENIED
+            message: You do not have permission to perform this action.
+
+    NotFound:
+      description: Requested resource does not exist within the customer's permitted scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: The requested resource was not found.
+
+    Conflict:
+      description: Stock conflict, unavailable product/variant, or other state conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            insufficientStock:
+              value:
+                code: INSUFFICIENT_STOCK
+                message: The requested quantity is unavailable.
+                field_errors:
+                  quantity:
+                    - Only 2 units are currently available.
+            outOfStock:
+              value:
+                code: OUT_OF_STOCK
+                message: This variant is currently out of stock.
+            productUnavailable:
+              value:
+                code: PRODUCT_UNAVAILABLE
+                message: This product or variant is no longer available.
+            checkoutBlocked:
+              value:
+                code: CART_CONTAINS_UNAVAILABLE_ITEMS
+                message: Remove unavailable items before proceeding to checkout.
+                unavailable_items:
+                  - cart_item_id: 13
+                    product_name: Canon RF 70-200mm
+                    availability: out_of_stock
+
+    TooManyRequests:
+      description: Request throttling limit reached.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: TOO_MANY_REQUESTS
+            message: Too many requests. Please try again later.
+
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: INTERNAL_ERROR
+            message: An unexpected error occurred.

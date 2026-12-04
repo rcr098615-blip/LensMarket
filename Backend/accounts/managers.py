@@ -18,9 +18,12 @@ class UserManager(BaseUserManager):
         return user
 
 
-    def create_superuser(self,email,password=None,**extra_fields):
-        extra_fields['is_staff'] = True
-        extra_fields['is_superuser'] = True
-        extra_fields['role'] = self.model.Role.ADMIN
+    def create_superuser(self, email, password=None, **extra_fields):
+        extra_fields["is_staff"] = True
+        extra_fields["is_superuser"] = True
+        extra_fields["role"] = self.model.Role.ADMIN
 
-        return self.create_user(email,password,**extra_fields)
+        extra_fields.setdefault("is_active", True)
+        extra_fields.setdefault("email_verified", True)
+
+        return self.create_user(email, password, **extra_fields)

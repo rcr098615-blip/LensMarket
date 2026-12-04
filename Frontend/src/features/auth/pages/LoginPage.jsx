@@ -5,10 +5,10 @@
 // {
 //     const navigate = useNavigate();
 //     const [data,setData] = useState({"email":"","password":""})
-    
+
 //     const handleChange = (e) => {
 //         const {name ,value}= e.target;
-    
+
 //     setData((prev) => ({...prev,[name]:value}));
 // }
 //     const onSubmit = async (e) => {
@@ -33,20 +33,20 @@
 //                     {
 //                         throw new Error("Token verification failed.")
 //                     }
-                    
+
 //                 }
 //                 else
 //                 {
 //                     throw new Error(result.email || result.detail || result.message || `HTTP Error! Status: ${response.status}`)
-                    
+
 //                 }
 //             }
 //             catch(error)
 //             {
 //                 console.error("POST request failed:",error.message);
 //             }
-        
-    
+
+
 // }
 //     return(
 //         <div>
@@ -66,7 +66,7 @@
 // }
 
 
-
+import  {useAuth} from "../../../context/AuthContext";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
@@ -79,6 +79,7 @@ const iconClass = "pointer-events-none absolute left-4 h-4 w-4 text-slate-400";
 
 export default function Login() {
   const navigate = useNavigate();
+  const {login} = useAuth();
   const [data, setData] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -100,29 +101,36 @@ export default function Login() {
       });
       const result = await response.json();
 
-      if (response.ok) {
-        if (result.access && result.refresh) {
-          sessionStorage.setItem("accessToken", result.access);
-          sessionStorage.setItem("refreshToken", result.refresh);
-          navigate("/account");
-        } else {
+      if (response.ok)
+      {
+        if (result.access && result.refresh)
+        {
+          login(result.access, result.refresh);
+          navigate("/store", { replace: true });
+          }
+        else
+        {
           throw new Error("Token verification failed.");
         }
-      } else {
-        throw new Error(
-          result.email || result.detail || result.message || `HTTP Error! Status: ${response.status}`
-        );
       }
-    } catch (error) {
+      else
+      {
+        throw new Error(result.email || result.detail || result.message || `HTTP Error! Status: ${response.status}`);
+      }
+    }
+    catch (error)
+    {
       console.error("POST request failed:", error.message);
       setError(error.message);
     }
   };
 
+
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#0d1420] px-4 py-10 text-slate-100">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111c2e] p-6 shadow-2xl shadow-black/50 sm:p-7">
-        {/* Tabs */}
+
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#080d17] p-1 text-sm">
           <span
             aria-current="page"
@@ -134,7 +142,7 @@ export default function Login() {
             Sign In
           </span>
           <Link
-            to="/sign-up"
+            to="/register"
             className="flex items-center justify-center gap-2 rounded-lg py-2.5 text-slate-400 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -213,10 +221,10 @@ export default function Login() {
           </div>
 
           <div className="flex items-center justify-between text-sm">
-            <label className="flex cursor-pointer items-center gap-2 text-slate-300">
+            {/* <label className="flex cursor-pointer items-center gap-2 text-slate-300">
               <input type="checkbox" name="remember" className="h-4 w-4 rounded border-white/20 accent-sky-500" />
               Remember Me
-            </label>
+            </label> */}
             <Link to="/forgot-password" className="font-medium text-sky-400 transition hover:text-sky-300">
               Forgot Password?
             </Link>
@@ -242,7 +250,7 @@ export default function Login() {
 
         <p className="mt-6 text-center text-sm text-slate-400">
           Don't have an account?{" "}
-          <Link to="/sign-up" className="font-medium text-sky-400 transition hover:text-sky-300">
+          <Link to="/register" className="font-medium text-sky-400 transition hover:text-sky-300">
             Create Account
           </Link>
         </p>

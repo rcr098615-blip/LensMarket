@@ -250,12 +250,38 @@ class AdminCustomerSerializer(serializers.ModelSerializer):
 
 class AdminCustomerStatusSerializer(serializers.ModelSerializer):
 
+    reason = serializers.CharField(
+        write_only=True,
+        max_length=500,
+        trim_whitespace=True
+    )
+
     class Meta:
         model = User
 
         fields = [
             "id",
             "is_active",
+            "reason",
         ]
 
         read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        if "is_active" not in attrs:
+            raise serializers.ValidationError({
+                "is_active": "Account status is required."
+            })
+
+        if not attrs.get("reason"):
+            raise serializers.ValidationError({
+                "reason": "Please provide a reason for this action."
+            })
+
+        return attrs
+
+    def update(self, instance, validated_data):
+        # Reason belongs to the history record, not the User model.
+        validated_data.pop("reason", None)
+
+        return super().update(instance, validated_data)

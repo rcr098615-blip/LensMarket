@@ -67,3 +67,48 @@ class Address(models.Model):
 
     def __str__(self):
         return f"{self.label} - {self.recipient_name}"
+
+
+
+
+
+class UserStatusHistory(models.Model):
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="status_history"
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="performed_customer_status_changes"
+    )
+
+    # Snapshots preserve identities even if an account is deleted.
+    customer_name = models.CharField(max_length=301)
+    customer_email = models.EmailField(max_length=254)
+
+    changed_by_name = models.CharField(max_length=301)
+    changed_by_email = models.EmailField(max_length=254)
+
+    old_status = models.BooleanField()
+    new_status = models.BooleanField()
+
+    reason = models.CharField(max_length=500)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Customer Status History"
+        verbose_name_plural = "Customer Status History"
+
+    def __str__(self):
+        action = "Unblocked" if self.new_status else "Blocked"
+        return f"{self.customer_email} - {action} by {self.changed_by_email}"

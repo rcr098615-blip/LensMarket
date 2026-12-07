@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
-from accounts.models import User, Address
+from accounts.models import User, Address,UserStatusHistory
 from accounts.serializers import (
     ProfileSerializer,
     AddressSerializer,
@@ -264,10 +264,39 @@ class AdminCustomerStatusView(generics.UpdateAPIView):
             )
 
             previous_status = customer.is_active
+            new_status = serializer.validated_data["is_active"]
+            reason = serializer.validated_data["reason"]
 
             serializer.instance = customer
             updated_customer = serializer.save()
 
-            # Revoke every existing session when blocking.
-            if previous_status and not updated_customer.is_active:
-                revoke_all_sessions(updated_customer)
+            # Record only actual status changes.
+            if previous_status != updated_customer.is_active:
+
+                admin = self.request.user
+
+                UserStatusHistory.objects.create(
+                    customer=updated_customer,
+                    changed_by=admin,
+
+                    customer_name=(
+                        updated_customer.get_full_name().strip()
+                        or updated_customer.email
+                    ),
+                    customer_email=updated_customer.email,
+
+                    changed_by_name=(
+                        admin.get_full_name().strip()
+                        or admin.email
+                    ),
+                    changed_by_email=admin.email,
+
+                    old_status=previous_status,
+                    new_status=updated_customer.is_active,
+
+                    reason=reason,
+                )
+
+                # Revoke sessions when the customer is blocked.
+                if previous_status and not updated_customer.is_active:
+                    revoke_all_sessions(updated_customer)

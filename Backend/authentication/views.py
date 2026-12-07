@@ -79,8 +79,16 @@ class LoginView(TokenObtainPairView):
 class CurrentUserView(generics.GenericAPIView):
 
     permission_classes = [IsAuthenticated]
-    def get(self,request):
-        return Response({"email":request.user.email})
+
+    def get(self, request):
+        return Response({
+            "id": request.user.id,
+            "email": request.user.email,
+            "first_name": request.user.first_name,
+            "last_name": request.user.last_name,
+            "role": request.user.role,
+            "is_staff": request.user.is_staff,
+        })
 
 
 
@@ -256,12 +264,7 @@ class EmailChangeVerifyView(generics.GenericAPIView):
 
         if not current_session_id:
             return Response(
-                {
-                    "detail": (
-                        "Your session is outdated. "
-                        "Please sign in again."
-                    )
-                },
+                {"detail": "Your session is outdated. Please sign in again."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 

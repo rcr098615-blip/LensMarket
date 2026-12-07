@@ -9,8 +9,10 @@ import VerifyEmailPage from "../features/auth/pages/VerifyEmailPage"
 import ForgotPasswordPage from "../features/auth/pages/ForgotPasswordPage";
 import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
 import ProtectedRoute from "./ProtectedRoute";
-
-
+import AdminProtectedRoute from "./AdminProtectedRoute";
+import AdminDashboard from "../features/admin/pages/AdminDashboard";
+import AdminCustomers from "../features/admin/pages/AdminCustomers";
+import AdminCategories from "../features/admin/pages/AdminCategories";
 
 
 export default function AppRouter()
@@ -27,7 +29,23 @@ export default function AppRouter()
             <Route path="/verify" element={<VerifyEmailPage/>}/>
             <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
             <Route path="/reset-password" element={<ResetPasswordPage/>}/>
+            <Route path="/admin" element={
+                    <AdminProtectedRoute>
+                        <AdminDashboard />
+                    </AdminProtectedRoute>
+                    }/>
+            <Route path="/admin/users" element={
+                    <AdminProtectedRoute>
+                        <AdminCustomers/>
+                    </AdminProtectedRoute>
+                    }/>
+            <Route path="/admin/categories" element={
+                <AdminProtectedRoute>
+                        <AdminCategories/>
+                </AdminProtectedRoute>
+                    }/>
         </Routes>
         </div>
     )
 }
+

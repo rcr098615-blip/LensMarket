@@ -1,13 +1,13 @@
+
 import {
-    createContext,
     useCallback,
-    useContext,
+    useEffect,
     useMemo,
     useRef,
     useState,
 } from "react";
+import AuthContext from "./auth-context";
 
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [accessToken, setAccessToken] = useState(
@@ -18,6 +18,12 @@ export function AuthProvider({ children }) {
         () => sessionStorage.getItem("refreshToken")
     );
 
+    const [user, setUser] = useState(null);
+
+const [userLoading, setUserLoading] = useState(
+    Boolean(accessToken)
+);
+
     // Share one refresh request between simultaneous 401 responses.
     const refreshPromiseRef = useRef(null);
 
@@ -26,9 +32,14 @@ export function AuthProvider({ children }) {
 
     const isAuthenticated = Boolean(accessToken);
 
+
+
     const login = useCallback((access, refresh) => {
         authVersionRef.current += 1;
         refreshPromiseRef.current = null;
+
+        setUser(null);
+        setUserLoading(true);
 
         sessionStorage.setItem("accessToken", access);
         sessionStorage.setItem("refreshToken", refresh);
@@ -41,6 +52,9 @@ export function AuthProvider({ children }) {
     // Invalidate ongoing refresh operations.
     authVersionRef.current += 1;
     refreshPromiseRef.current = null;
+
+    setUser(null);
+    setUserLoading(false);
 
     // Capture the refresh token before clearing local storage.
     const currentRefreshToken = sessionStorage.getItem("refreshToken");
@@ -196,14 +210,71 @@ export function AuthProvider({ children }) {
         return retryResponse;
     }, [logout, refreshAccessToken]);
 
-    const contextValue = useMemo(() => ({
-        accessToken,
-        refreshToken,
-        isAuthenticated,
-        login,
-        logout,
-        apiFetch,
-    }), [accessToken, refreshToken, isAuthenticated, login, logout, apiFetch]);
+
+    useEffect(() => {
+    let cancelled = false;
+
+    if (!accessToken) 
+    {
+        return;
+    }
+
+    const fetchCurrentUser = async () => {
+        
+
+        try {
+            const response = await apiFetch("/api/auth/me/");
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail || "Unable to retrieve account information."
+                );
+            }
+
+            if (!cancelled) {
+                setUser(result);
+            }
+
+        } catch (error) {
+            if (!cancelled) {
+                setUser(null);
+                console.error("Unable to retrieve current user:", error);
+            }
+        } finally {
+            if (!cancelled) {
+                setUserLoading(false);
+            }
+        }
+    };
+
+    fetchCurrentUser();
+
+    return () => {
+        cancelled = true;
+    };
+}, [accessToken, apiFetch]);
+
+
+const contextValue = useMemo(() => ({
+    accessToken,
+    refreshToken,
+    isAuthenticated,
+    user,
+    userLoading,
+    login,
+    logout,
+    apiFetch,
+}), [
+    accessToken,
+    refreshToken,
+    isAuthenticated,
+    user,
+    userLoading,
+    login,
+    logout,
+    apiFetch,
+]);
 
     return (
         <AuthContext.Provider value={contextValue}>
@@ -212,12 +283,3 @@ export function AuthProvider({ children }) {
     );
 }
 
-export function useAuth() {
-    const context = useContext(AuthContext);
-
-    if (!context) {
-        throw new Error("useAuth must be used inside AuthProvider");
-    }
-
-    return context;
-}

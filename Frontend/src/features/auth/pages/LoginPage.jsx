@@ -66,9 +66,10 @@
 // }
 
 
-import  {useAuth} from "../../../context/AuthContext";
-import { useState } from "react";
+import  {useAuth} from "../../../context/useAuth";
+import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+
 
 const labelClass = "mb-2 block text-[11px] font-medium uppercase tracking-[0.12em] text-slate-300";
 const inputWrap =
@@ -79,10 +80,26 @@ const iconClass = "pointer-events-none absolute left-4 h-4 w-4 text-slate-400";
 
 export default function Login() {
   const navigate = useNavigate();
-  const {login} = useAuth();
+  const { login, user, userLoading } = useAuth();
   const [data, setData] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
+
+useEffect(() => {
+
+    if (!loginPending || userLoading || !user) {
+        return;
+    }
+
+    const isAdmin =
+        user.role === "admin" && user.is_staff === true;
+
+    navigate(isAdmin ? "/admin" : "/store", {
+        replace: true,
+    });
+}, [loginPending, userLoading, user, navigate]);
+
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -103,11 +120,10 @@ export default function Login() {
 
       if (response.ok)
       {
-        if (result.access && result.refresh)
-        {
-          login(result.access, result.refresh);
-          navigate("/store", { replace: true });
-          }
+        if (result.access && result.refresh) {
+    login(result.access, result.refresh);
+    setLoginPending(true);
+        }
         else
         {
           throw new Error("Token verification failed.");
@@ -230,11 +246,14 @@ export default function Login() {
             </Link>
           </div>
 
-          {error && (
-            <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-              {error}
-            </p>
-          )}
+          {(error || (loginPending && !userLoading && !user)) && (
+    <p
+        role="alert"
+        className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+    >
+        {error || "Unable to retrieve your account information. Please sign in again."}
+    </p>
+)}
 
           <button
             type="submit"

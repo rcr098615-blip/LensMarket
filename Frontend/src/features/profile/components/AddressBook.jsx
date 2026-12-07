@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import {useAuth} from "../../../context/AuthContext";
+import {useAuth} from "../../../context/useAuth";
 
 
 
@@ -36,7 +36,7 @@ function getErrorMessage(data) {
 
 export default function AddressBook()
 {
-    const {apiFetch,isAuthenticated} = useAuth();
+    const {apiFetch} = useAuth();
     const [addresses, setAddresses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -71,47 +71,34 @@ export default function AddressBook()
     };
 
     // Load saved addresses
- const loadAddresses = useCallback(async () => {
-    if (!isAuthenticated) {
-        setError("Please log in to view your saved addresses.");
-        setLoading(false);
-        return;
-    }
+        const loadAddresses = useCallback(async () => {
+             try {
+            const response = await apiFetch("/api/accounts/addresses/");
+            const result = await response.json();
 
-    try {
-        const response = await apiFetch("/api/accounts/addresses/");
-        const result = await response.json();
-
-        if (!response.ok) {
+            if (!response.ok) {
             throw new Error(getErrorMessage(result));
-        }
+            }
 
-        setAddresses(result);
+            setAddresses(result);
     } catch (error) {
         setError(error.message);
     } finally {
         setLoading(false);
     }
-}, [apiFetch, isAuthenticated]);
+}, [apiFetch]);
 
     // Automatically look up the PIN code
     useEffect(() => {
         const pincode = formData.postal_code.trim();
 
-        if (!/^\d{6}$/.test(pincode)) {
-            setPostOffices([]);
-            setSelectedPostOffice("");
-            setPincodeLoading(false);
-            setPincodeError("");
+        if (!/^\d{6}$/.test(pincode)) 
+        {
             return;
         }
 
         const controller = new AbortController();
 
-        setPincodeLoading(true);
-        setPincodeError("");
-        setPostOffices([]);
-        setSelectedPostOffice("");
 
         const timer = setTimeout(async () => {
             try {
@@ -171,9 +158,40 @@ export default function AddressBook()
     }, [formData.postal_code]);
 
     // Load addresses when the component mounts
-    useEffect(() => {
-        loadAddresses();
-    }, [loadAddresses]);
+// Load addresses when the component mounts
+useEffect(() => {
+    let cancelled = false;
+
+    apiFetch("/api/accounts/addresses/")
+        .then(async (response) => {
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(getErrorMessage(result));
+            }
+
+            return result;
+        })
+        .then((result) => {
+            if (!cancelled) {
+                setAddresses(result);
+            }
+        })
+        .catch((error) => {
+            if (!cancelled) {
+                setError(error.message);
+            }
+        })
+        .finally(() => {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        });
+
+    return () => {
+        cancelled = true;
+    };
+}, [apiFetch]);
 
     const handleAdd = () => {
         setEditingId(null);
@@ -183,11 +201,13 @@ export default function AddressBook()
         setPincodeError("");
         setError("");
         setShowForm(true);
+        setPincodeLoading(false);
     };
 
     // Edit an existing address
     const handleEdit = (address) => {
         setEditingId(address.id);
+        setPincodeLoading(/^\d{6}$/.test(address.postal_code));
 
         setFormData({
             label: address.label,
@@ -219,6 +239,7 @@ export default function AddressBook()
         setSelectedPostOffice("");
         setPincodeError("");
         setError("");
+        setPincodeLoading(false);
     };
 
     // Handle form inputs
@@ -246,6 +267,7 @@ export default function AddressBook()
             setSelectedPostOffice("");
             setPostOffices([]);
             setPincodeError("");
+            setPincodeLoading(/^\d{6}$/.test(value.trim()));
         }
     };
 

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import SiteHeader from "../../home/components/SiteHeader";
 import AddressBook from "../components/AddressBook";
-import {useAuth} from "../../../context/AuthContext";
+import {useAuth} from "../../../context/useAuth";
 
 
 
@@ -50,7 +50,7 @@ function Icon({ name, className = "", filled = false }) {
 
 export default function ProfilePage()
 {
-    const {apiFetch,isAuthenticated} = useAuth();
+    const {apiFetch} = useAuth();
 
     const [imageFile, setImageFile] = useState(null);
     const [imageSaving, setImageSaving] = useState(false);
@@ -93,11 +93,7 @@ const [profileNotice, setProfileNotice] = useState("");
     const fileInputRef = useRef(null);
 
 useEffect(() => {
-    if (!isAuthenticated) {
-        setError("Please login to view your profile.");
-        setLoading(false);
-        return;
-    }
+
 
     const fetchProfile = async () => {
         try {
@@ -120,7 +116,7 @@ useEffect(() => {
     };
 
     fetchProfile();
-}, [apiFetch, isAuthenticated]);
+}, [apiFetch]);
 
     const handleEdit = () => {
         setFormData({

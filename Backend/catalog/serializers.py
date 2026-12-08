@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Category
+from .models import Category,Product,ProductVariant,ProductImage
+
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -32,3 +33,206 @@ class CategorySerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("Category name contains invalid characters.")
 
             return value
+
+class AdminProductListSerializer(serializers.ModelSerializer):
+
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True
+    )
+
+    variants_count = serializers.IntegerField(
+        read_only=True
+    )
+
+    total_stock = serializers.IntegerField(
+        read_only=True,
+        allow_null=True
+    )
+
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "name",
+            "brand",
+            "category",
+            "category_name",
+            "description",
+            "variants_count",
+            "total_stock",
+            "is_active",
+            "is_published",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class AdminProductCreateSerializer(serializers.ModelSerializer):
+
+    category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.filter(deleted_at__isnull=True))
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "name",
+            "brand",
+            "category",
+            "description",
+            "highlights",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class AdminProductDetailSerializer(serializers.ModelSerializer):
+
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True
+    )
+
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "name",
+            "brand",
+            "category",
+            "category_name",
+            "description",
+            "highlights",
+            "is_active",
+            "is_published",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate_category(self, value):
+        if value.deleted_at is not None:
+            raise serializers.ValidationError(
+                "Cannot assign a deleted category."
+            )
+
+        return value
+
+    def validate(self, attrs):
+
+        will_be_published = attrs.get("is_published",self.instance.is_published)
+
+        if will_be_published:
+
+            has_active_variant = self.instance.variants.filter(is_active=True).exists()
+
+            has_image = self.instance.images.exists()
+
+            if not has_active_variant:
+                raise serializers.ValidationError({"is_published": "Add at least one active variant before publishing."})
+
+            if not has_image:
+                raise serializers.ValidationError({"is_published": "Upload at least one product image before publishing."})
+
+        return attrs
+
+
+class AdminProductVariantSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ProductVariant
+
+        fields = [
+            "id",
+            "name",
+            "sku",
+            "condition",
+            "condition_grade",
+            "price",
+            "compare_at_price",
+            "stock",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate(self, attrs):
+        condition = attrs.get(
+            "condition",
+            self.instance.condition if self.instance else ProductVariant.Condition.NEW
+        )
+
+        grade = attrs.get(
+            "condition_grade",
+            self.instance.condition_grade if self.instance else ""
+        )
+
+        price = attrs.get(
+            "price",
+            self.instance.price if self.instance else None
+        )
+
+        compare_at_price = attrs.get(
+            "compare_at_price",
+            self.instance.compare_at_price if self.instance else None
+        )
+
+        if condition == ProductVariant.Condition.NEW and grade:
+            raise serializers.ValidationError({
+                "condition_grade": "New products should not have a condition grade."
+            })
+
+        if condition == ProductVariant.Condition.PRE_OWNED and not grade:
+            raise serializers.ValidationError({
+                "condition_grade": "A condition grade is required for pre-owned products."
+            })
+
+        if (
+            compare_at_price is not None
+            and price is not None
+            and compare_at_price <= price
+        ):
+            raise serializers.ValidationError({
+                "compare_at_price": "Compare-at price must be greater than the selling price."
+            })
+
+        return attrs
+
+
+class AdminProductImageSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ProductImage
+
+        fields = [
+            "id",
+            "image",
+            "alt_text",
+            "display_order",
+            "is_primary",
+            "created_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+        ]

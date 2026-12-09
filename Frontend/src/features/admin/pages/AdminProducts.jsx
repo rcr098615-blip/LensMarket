@@ -350,6 +350,10 @@ const handleSaveImageDetails = async (event) => {
     setImageUploadError("");
     setImagesError("");
     setImageToDelete(null);
+    setEditingImageId(null);
+setEditingImageAltText("");
+setEditingImageDisplayOrder("0");
+setImageEditError("");
 };
     
     const handleDeleteImage = async () => {

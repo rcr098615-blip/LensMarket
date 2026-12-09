@@ -13,7 +13,7 @@ import AdminProtectedRoute from "./AdminProtectedRoute";
 import AdminDashboard from "../features/admin/pages/AdminDashboard";
 import AdminCustomers from "../features/admin/pages/AdminCustomers";
 import AdminCategories from "../features/admin/pages/AdminCategories";
-
+import AdminProducts from "../features/admin/pages/AdminProducts";
 
 export default function AppRouter()
 {
@@ -44,6 +44,12 @@ export default function AppRouter()
                         <AdminCategories/>
                 </AdminProtectedRoute>
                     }/>
+            <Route path="/admin/products" element={
+                <AdminProtectedRoute>
+                    <AdminProducts />
+                </AdminProtectedRoute>
+    }
+/>
         </Routes>
         </div>
     )

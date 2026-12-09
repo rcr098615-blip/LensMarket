@@ -140,6 +140,53 @@ class AdminProductVariantDetailView(generics.RetrieveUpdateAPIView):
             product__deleted_at__isnull=True,
         )
 
+    def perform_update(self, serializer):
+        with transaction.atomic():
+
+            product = get_object_or_404(
+                Product.objects.select_for_update().filter(
+                    deleted_at__isnull=True
+                ),
+                pk=self.kwargs["product_pk"]
+            )
+
+            variant = get_object_or_404(
+                ProductVariant.objects.select_for_update().filter(
+                    product=product
+                ),
+                pk=serializer.instance.pk
+            )
+
+            # Use the locked database record for this update.
+            serializer.instance = variant
+
+            will_be_active = serializer.validated_data.get(
+                "is_active",
+                variant.is_active
+            )
+
+            # Protect the last active variant of a published product.
+            if (
+                product.is_published
+                and variant.is_active
+                and not will_be_active
+            ):
+                active_variant_count = ProductVariant.objects.filter(
+                    product=product,
+                    is_active=True
+                ).count()
+
+                if active_variant_count <= 1:
+                    raise ValidationError({
+                        "is_active": (
+                            "A published product must have at least one "
+                            "active variant. Activate another variant or "
+                            "unpublish the product first."
+                        )
+                    })
+
+            serializer.save()
+
 
 class AdminProductImageListCreateView(generics.ListCreateAPIView):
 
@@ -260,35 +307,38 @@ class AdminProductImageDetailView(generics.RetrieveUpdateDestroyAPIView):
                     )
 
     def perform_destroy(self, instance):
-        image_name = instance.image.name
-        image_storage = instance.image.storage
-
         with transaction.atomic():
 
-            product = get_object_or_404(
-                Product.objects.select_for_update().filter(
-                    deleted_at__isnull=True
-                ),
-                pk=self.kwargs["product_pk"]
-            )
+            product = get_object_or_404(Product.objects.select_for_update().filter(deleted_at__isnull=True),pk=self.kwargs["product_pk"])
+
+        # Retrieve the image again after locking the product.
+            image = get_object_or_404(ProductImage.objects.select_for_update().filter(product=product),pk=instance.pk)
+
+        # Protect the last image of a published product.
+            image_count = ProductImage.objects.filter(product=product).count()
+
+            if product.is_published and image_count == 1:
+                raise ValidationError({"detail": "Unpublish this product before deleting its last image."})
+
+            image_name = image.image.name
+            image_storage = image.image.storage
 
             replacement = None
 
-            if instance.is_primary:
+            if image.is_primary:
                 replacement = (
-                    ProductImage.objects
-                    .filter(product=product)
-                    .exclude(pk=instance.pk)
-                    .order_by("display_order", "id")
-                    .first()
-                )
+                ProductImage.objects
+                .filter(product=product)
+                .exclude(pk=image.pk)
+                .order_by("display_order", "id")
+                .first()
+            )
 
-            instance.delete()
+            image.delete()
 
             if replacement:
                 replacement.is_primary = True
                 replacement.save(update_fields=["is_primary"])
 
-            transaction.on_commit(
-                lambda: image_storage.delete(image_name)
-            )
+            transaction.on_commit(lambda: image_storage.delete(image_name)
+        )

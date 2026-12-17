@@ -24,3 +24,5 @@ urlpatterns = [
     path("email/change/",EmailChangeRequestView.as_view(),name="email-change"),
     path("email/verify-change/",EmailChangeVerifyView.as_view(),name="verify-email"),
 ]
+
+

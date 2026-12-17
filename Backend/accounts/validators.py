@@ -41,7 +41,16 @@ def normalize_indian_phone(value):
     if phone_number.country_code != 91:
         raise serializers.ValidationError("Only Indian mobile numbers are accepted.")
 
-    if (phonenumbers.number_type(phone_number)!= phonenumbers.PhoneNumberType.MOBILE):
+    number_type = phonenumbers.number_type(phone_number)
+
+    if number_type not in (phonenumbers.PhoneNumberType.MOBILE,phonenumbers.PhoneNumberType.FIXED_LINE_OR_MOBILE,):
         raise serializers.ValidationError("Enter a valid Indian mobile number.")
 
+    national_number = str(phone_number.national_number)
+    
+    if (len(national_number) != 10 or national_number[0] not in "6789"):
+            raise serializers.ValidationError("Enter a valid Indian mobile number.")
+
     return phonenumbers.format_number(phone_number,phonenumbers.PhoneNumberFormat.E164,)
+
+    

@@ -1,0 +1,73 @@
+
+LENSMARKET
+THE CONSIDERED CAMERA STORE
+
+ORDER CONFIRMATION
+
+Hello {{ customer_name }},
+
+Thank you for shopping with LensMarket!
+
+Your order has been successfully placed.
+
+ORDER NUMBER
+{{ order.order_number }}
+
+----------------------------------------
+YOUR ORDER
+----------------------------------------
+
+{% for item in items %}
+{{ item.product_name }}
+{{ item.variant_name }}
+SKU: {{ item.sku }}
+Quantity: {{ item.quantity }}
+Unit Price: ₹{{ item.unit_price|floatformat:2 }}
+Line Total: ₹{{ item.line_total|floatformat:2 }}
+
+{% endfor %}
+
+----------------------------------------
+ORDER SUMMARY
+----------------------------------------
+
+Subtotal: ₹{{ order.subtotal|floatformat:2 }}
+Discount: ₹{{ order.discount_amount|floatformat:2 }}
+Shipping: ₹{{ order.shipping_fee|floatformat:2 }}
+
+TOTAL: ₹{{ order.total_amount|floatformat:2 }}
+
+----------------------------------------
+PAYMENT DETAILS
+----------------------------------------
+
+Payment Method: {{ payment_method }}
+Payment Status: {{ payment_status }}
+
+----------------------------------------
+DELIVERY ADDRESS
+----------------------------------------
+
+{{ order.recipient_name }}
+{{ order.phone }}
+
+{{ order.address_line1 }}
+{% if order.address_line2 %}{{ order.address_line2 }}{% endif %}
+{% if order.area %}{{ order.area }}{% endif %}
+{% if order.landmark %}Near {{ order.landmark }}{% endif %}
+
+{{ order.city }}{% if order.district %}, {{ order.district }}{% endif %}
+{{ order.state }} - {{ order.postal_code }}
+{{ order.country }}
+
+----------------------------------------
+
+Thank you for choosing LensMarket.
+
+Your next great shot starts here.
+
+Regards,
+LensMarket Team
+
+This is an automated notification.
+Please do not reply to this email.

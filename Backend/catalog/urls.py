@@ -1,7 +1,18 @@
 from django.urls import path
 
-from .views import (CategoryListCreateView,CategoryDetailView,AdminProductListView,AdminProductVariantListCreateView,AdminProductVariantDetailView,AdminProductImageListCreateView,AdminProductImageDetailView,AdminProductDetailView)
-
+from .views import (
+    CategoryListCreateView,
+    CategoryDetailView,
+    CustomerCategoryListView,
+    CustomerProductListView,
+    AdminProductListView,
+    AdminProductVariantListCreateView,
+    AdminProductVariantDetailView,
+    AdminProductImageListCreateView,
+    AdminProductImageDetailView,
+    AdminProductDetailView,
+    CustomerProductDetailView,
+)
 
 urlpatterns = [
     path("categories/",CategoryListCreateView.as_view(),name="category-list-create"),
@@ -12,4 +23,7 @@ urlpatterns = [
     path("products/<int:product_pk>/images/",AdminProductImageListCreateView.as_view(),name="admin-product-image-list-create"),
     path("products/<int:product_pk>/images/<int:pk>/",AdminProductImageDetailView.as_view(),name="admin-product-image-detail"),
     path("products/<int:pk>/",AdminProductDetailView.as_view(),name="admin-product-detail"),
+    path("store/categories/",CustomerCategoryListView.as_view(),name="customer-category-list",),
+    path("store/products/",CustomerProductListView.as_view(),name="customer-product-list",),
+    path("store/products/<int:pk>/",CustomerProductDetailView.as_view(),name="customer-product-detail",),
 ]

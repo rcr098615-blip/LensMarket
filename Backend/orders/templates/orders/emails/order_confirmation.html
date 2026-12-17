@@ -1,0 +1,262 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LensMarket Order Confirmation</title>
+</head>
+
+<body style="margin:0; padding:0; background-color:#eef0f3; font-family:Arial, Helvetica, sans-serif; color:#172235;">
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#eef0f3; padding:30px 12px;">
+        <tr>
+            <td align="center">
+
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px; width:100%; background-color:#ffffff; border-radius:10px; overflow:hidden;">
+
+                    <!-- Header -->
+
+                    <tr>
+                        <td style="background-color:#0D1420; padding:30px 35px;">
+
+                            <h1 style="margin:0; font-size:25px; letter-spacing:3px; color:#f5f5f4;">
+                                LENS<span style="color:#82b6fd;">MARKET</span>
+                            </h1>
+
+                            <p style="margin:9px 0 0; font-size:10px; letter-spacing:2px; color:#a8b2c1;">
+                                THE CONSIDERED CAMERA STORE
+                            </p>
+
+                        </td>
+                    </tr>
+
+
+                    <!-- Main message -->
+
+                    <tr>
+                        <td style="padding:35px;">
+
+                            <p style="margin:0; color:#3B72B5; font-size:11px; font-weight:bold; letter-spacing:2px; text-transform:uppercase;">
+                                Order Confirmation
+                            </p>
+
+                            <h2 style="margin:12px 0; font-size:26px; font-weight:600; color:#172235;">
+                                Thank you, {{ customer_name }}!
+                            </h2>
+
+                            <p style="margin:0; font-size:14px; line-height:1.7; color:#647084;">
+                                Your order has been successfully placed. We're glad you chose LensMarket for your next great shot.
+                            </p>
+
+
+                            <!-- Order number -->
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:28px; background-color:#f3f5f8; border-radius:7px;">
+                                <tr>
+                                    <td style="padding:18px;">
+
+                                        <p style="margin:0 0 7px; font-size:10px; color:#647084; letter-spacing:1px; text-transform:uppercase;">
+                                            Order Number
+                                        </p>
+
+                                        <p style="margin:0; font-size:15px; font-weight:bold; color:#172235; word-break:break-all;">
+                                            {{ order.order_number }}
+                                        </p>
+
+                                    </td>
+                                </tr>
+                            </table>
+
+
+                            <!-- Order items -->
+
+                            <h3 style="margin:32px 0 15px; font-size:17px; color:#172235;">
+                                Your Order
+                            </h3>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+
+                                {% for item in items %}
+
+                                <tr>
+                                    <td style="padding:15px 0; border-bottom:1px solid #e6e9ee;">
+
+                                        <p style="margin:0 0 5px; font-size:14px; font-weight:bold; color:#172235;">
+                                            {{ item.product_name }}
+                                        </p>
+
+                                        <p style="margin:0 0 6px; font-size:12px; color:#647084;">
+                                            {{ item.variant_name }}
+                                        </p>
+
+                                        <p style="margin:0; font-size:12px; color:#647084;">
+                                            SKU: {{ item.sku }} · Quantity: {{ item.quantity }}
+                                        </p>
+
+                                    </td>
+
+                                    <td align="right" valign="middle" style="padding:15px 0; border-bottom:1px solid #e6e9ee; white-space:nowrap;">
+
+                                        <p style="margin:0; font-size:14px; font-weight:bold; color:#172235;">
+                                            ₹{{ item.line_total|floatformat:2 }}
+                                        </p>
+
+                                    </td>
+                                </tr>
+
+                                {% endfor %}
+
+                            </table>
+
+
+                            <!-- Price summary -->
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:22px;">
+
+                                <tr>
+                                    <td style="padding:7px 0; font-size:13px; color:#647084;">
+                                        Subtotal
+                                    </td>
+
+                                    <td align="right" style="padding:7px 0; font-size:13px; color:#172235;">
+                                        ₹{{ order.subtotal|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td style="padding:7px 0; font-size:13px; color:#647084;">
+                                        Discount
+                                    </td>
+
+                                    <td align="right" style="padding:7px 0; font-size:13px; color:#172235;">
+                                        ₹{{ order.discount_amount|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td style="padding:7px 0; font-size:13px; color:#647084;">
+                                        Shipping
+                                    </td>
+
+                                    <td align="right" style="padding:7px 0; font-size:13px; color:#172235;">
+                                        ₹{{ order.shipping_fee|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td style="padding:15px 0; border-top:1px solid #dce1e8; font-size:16px; font-weight:bold; color:#172235;">
+                                        Total
+                                    </td>
+
+                                    <td align="right" style="padding:15px 0; border-top:1px solid #dce1e8; font-size:18px; font-weight:bold; color:#3B72B5;">
+                                        ₹{{ order.total_amount|floatformat:2 }}
+                                    </td>
+                                </tr>
+
+                            </table>
+
+
+                            <!-- Payment information -->
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px; background-color:#f3f5f8; border-radius:7px;">
+                                <tr>
+                                    <td style="padding:18px;">
+
+                                        <p style="margin:0 0 10px; font-size:13px; color:#172235;">
+                                            <strong>Payment Method:</strong> {{ payment_method }}
+                                        </p>
+
+                                        <p style="margin:0; font-size:13px; color:#172235;">
+                                            <strong>Payment Status:</strong> {{ payment_status }}
+                                        </p>
+
+                                    </td>
+                                </tr>
+                            </table>
+
+
+                            <!-- Delivery address -->
+
+                            <h3 style="margin:32px 0 12px; font-size:17px; color:#172235;">
+                                Delivery Address
+                            </h3>
+
+                            <p style="margin:0; font-size:13px; line-height:1.8; color:#647084;">
+
+                                <strong style="color:#172235;">
+                                    {{ order.recipient_name }}
+                                </strong>
+                                <br>
+
+                                {{ order.address_line1 }}
+
+                                {% if order.address_line2 %}
+                                    <br>{{ order.address_line2 }}
+                                {% endif %}
+
+                                {% if order.area %}
+                                    <br>{{ order.area }}
+                                {% endif %}
+
+                                {% if order.landmark %}
+                                    <br>Near {{ order.landmark }}
+                                {% endif %}
+
+                                <br>
+                                {{ order.city }}{% if order.district %}, {{ order.district }}{% endif %}
+
+                                <br>
+                                {{ order.state }} - {{ order.postal_code }}
+
+                                <br>
+                                {{ order.country }}
+
+                                <br>
+                                Phone: {{ order.phone }}
+
+                            </p>
+
+
+                            <!-- Closing -->
+
+                            <p style="margin:35px 0 0; font-size:14px; line-height:1.7; color:#647084;">
+                                Thank you for trusting LensMarket with your next great shot. We look forward to serving you again.
+                            </p>
+
+                            <p style="margin:20px 0 0; font-size:14px; font-weight:bold; color:#172235;">
+                                LensMarket Team
+                            </p>
+
+                        </td>
+                    </tr>
+
+
+                    <!-- Footer -->
+
+                    <tr>
+                        <td style="background-color:#0D1420; padding:22px 35px; text-align:center;">
+
+                            <p style="margin:0; font-size:11px; color:#a8b2c1;">
+                                THE CONSIDERED CAMERA STORE
+                            </p>
+
+                            <p style="margin:10px 0 0; font-size:10px; color:#778397;">
+                                This is an automated order notification. Please do not reply to this email.
+                            </p>
+
+                            <p style="margin:10px 0 0; font-size:10px; color:#778397;">
+                                © LensMarket. All rights reserved.
+                            </p>
+
+                        </td>
+                    </tr>
+
+                </table>
+
+            </td>
+        </tr>
+    </table>
+
+</body>
+</html>

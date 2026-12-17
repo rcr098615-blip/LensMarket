@@ -57,6 +57,10 @@ export default function SiteHeader() {
                             <NavLink to="/orders" className={linkClass}>
                                 Orders
                             </NavLink>
+
+                            <NavLink to="/wallet" className={linkClass}>
+                                Wallet
+                            </NavLink>
                         </>
                     )}
                 </nav>

@@ -112,3 +112,6 @@ class UserStatusHistory(models.Model):
     def __str__(self):
         action = "Unblocked" if self.new_status else "Blocked"
         return f"{self.customer_email} - {action} by {self.changed_by_email}"
+
+
+

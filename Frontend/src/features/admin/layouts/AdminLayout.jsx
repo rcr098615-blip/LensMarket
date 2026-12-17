@@ -41,6 +41,12 @@ export default function AdminLayout({ children }) {
                     <NavLink to="/admin/products" className={navClass}>
                         Products
                     </NavLink>
+                    <NavLink to="/admin/orders" className={navClass}>
+                        Orders
+                    </NavLink>
+                    <NavLink to="/admin/returns" className={navClass}>
+                        Returns
+                    </NavLink>
                 </nav>
 
                 <div className="mt-auto border-t border-slate-700 pt-5">

@@ -11,7 +11,7 @@
 //             <header className='grid grid-cols-3 items-center px-8 py-4 border-b border-white '>
 //                 <nav className="justify-self-center flex items-center gap-8 text-sm">
 //                     <NavLink to="/store">Home</NavLink>
-//                     <NavLink to="/camera">Camera</NavLink>
+//                     <NavLink to="/products">Camera</NavLink>
 //                     <NavLink to="/wishlist">💓</NavLink>
 //                     <NavLink to="/cart">Cart</NavLink> 
 //                 </nav>
@@ -33,19 +33,19 @@ const tiles = [
     no: "01 / The core",
     title: "Camera Bodies",
     text: "Find the camera that feels like an extension of your eye.",
-    to: "/camera",
+    to: "/products",
   },
   {
     no: "02 / The detail",
     title: "Precision Lenses",
     text: "Explore focal lengths, perspectives and the details in between.",
-    to: "/lenses",
+    to: "/products",
   },
   {
     no: "03 / The second life",
     title: "Pre-owned Finds",
     text: "Discover well-loved gear ready for its next chapter.",
-    to: "/pre-owned",
+    to: "/products",
   },
 ];
 
@@ -97,14 +97,14 @@ export default function StorePage() {
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <NavLink
-                  to="/camera"
+                  to="/products"
                   className={`rounded-lg bg-[#3b72b5] px-6 py-3 text-sm font-semibold transition hover:bg-[#4a82c6] ${focusRing}`}
                 >
                   Explore the collection ↗
                 </NavLink>
 
                 <NavLink
-                  to="/pre-owned"
+                  to="/products"
                   className={`rounded-lg border border-white/20 px-6 py-3 text-sm font-medium text-white/80 transition hover:border-sky-300/60 hover:text-white ${focusRing}`}
                 >
                   Discover pre-owned
@@ -242,7 +242,7 @@ export default function StorePage() {
               </div>
 
               <NavLink
-                to="/camera"
+                to="/products"
                 className="hidden whitespace-nowrap text-sm text-sky-400 hover:text-sky-300 sm:block"
               >
                 View all products →

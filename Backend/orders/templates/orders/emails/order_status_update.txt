@@ -1,0 +1,64 @@
+
+LENSMARKET
+THE CONSIDERED CAMERA STORE
+
+ORDER STATUS UPDATE
+
+Hello {{ customer_name }},
+
+There is an update regarding your LensMarket order.
+
+----------------------------------------
+CURRENT STATUS
+----------------------------------------
+
+{{ new_status }}
+
+{{ status_message }}
+
+{% if cancellation_payment_message %}
+{{ cancellation_payment_message }}
+{% endif %}
+
+{% if cancellation_refund %}
+Refund Reference: {{ cancellation_refund.reference }}
+{% endif %}
+
+----------------------------------------
+ORDER DETAILS
+----------------------------------------
+
+Order Number: {{ order.order_number }}
+
+Previous Status: {{ old_status }}
+Current Status: {{ new_status }}
+
+Payment Method: {{ payment_method }}
+Payment Status: {{ order.get_payment_status_display }}
+
+----------------------------------------
+DELIVERY ADDRESS
+----------------------------------------
+
+{{ order.recipient_name }}
+
+{{ order.address_line1 }}
+{% if order.address_line2 %}{{ order.address_line2 }}{% endif %}
+{% if order.area %}{{ order.area }}{% endif %}
+{% if order.landmark %}Near {{ order.landmark }}{% endif %}
+
+{{ order.city }}{% if order.district %}, {{ order.district }}{% endif %}
+{{ order.state }} - {{ order.postal_code }}
+{{ order.country }}
+
+----------------------------------------
+
+Thank you for choosing LensMarket.
+
+We'll keep you informed as your order progresses.
+
+Regards,
+LensMarket Team
+
+This is an automated notification.
+Please do not reply to this email.

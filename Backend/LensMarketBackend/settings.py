@@ -52,6 +52,9 @@ INSTALLED_APPS = [
     'storages',
     'corsheaders',
     "catalog",
+    "cart",
+    "orders",
+    "wallet",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

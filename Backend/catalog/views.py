@@ -1,16 +1,20 @@
 from django.utils import timezone
 from rest_framework import generics
-from rest_framework.filters import SearchFilter
+from rest_framework.filters import SearchFilter,OrderingFilter
 from accounts.permissions import IsLensMarketAdmin
 from .models import Category,Product,ProductVariant,ProductImage
-from .serializers import CategorySerializer,AdminProductListSerializer,AdminProductCreateSerializer,AdminProductVariantSerializer,AdminProductImageSerializer,AdminProductDetailSerializer
+from .serializers import CategorySerializer,AdminProductListSerializer,AdminProductCreateSerializer,AdminProductVariantSerializer,AdminProductImageSerializer,AdminProductDetailSerializer,CustomerProductListSerializer,CustomerCategorySerializer,CustomerProductDetailSerializer
 from .pagination import CatalogAdminPagination
-from django.db.models import Count, Sum, Value, IntegerField
+from django.db.models import Count, Sum, Value, IntegerField,Min, Q, Prefetch
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.db import transaction
 from rest_framework.parsers import MultiPartParser, FormParser,JSONParser
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
+from decimal import Decimal, InvalidOperation
+
+
 
 class CategoryListCreateView(generics.ListCreateAPIView):
 
@@ -38,10 +42,191 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
         )
 
     def perform_destroy(self, instance):
-        instance.deleted_at = timezone.now()
+        assigned_products = Product.objects.filter(
+        category=instance,
+        deleted_at__isnull=True,
+        )
 
-        instance.save(
-            update_fields=["deleted_at", "updated_at"]
+        product_count = assigned_products.count()
+
+        if product_count > 0:
+            raise ValidationError({
+            "detail": (
+                f'Cannot delete "{instance.name}". '
+                f"{product_count} active product(s) are assigned "
+                "to this category. Reassign or delete them first."
+            )
+        })
+
+        instance.deleted_at = timezone.now()
+        instance.save(update_fields=["deleted_at", "updated_at"])
+
+
+class CustomerCategoryListView(generics.ListAPIView):
+
+    serializer_class = CustomerCategorySerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return (
+            Category.objects
+            .filter(
+                deleted_at__isnull=True,
+                products__deleted_at__isnull=True,
+                products__is_active=True,
+                products__is_published=True,
+                products__variants__is_active=True,
+                products__variants__stock__gt=0,
+            )
+            .distinct()
+            .order_by("name")
+        )
+
+
+class CustomerProductListView(generics.ListAPIView):
+
+    serializer_class = CustomerProductListSerializer
+    permission_classes = [AllowAny]
+    pagination_class = CatalogAdminPagination
+
+    filter_backends = [SearchFilter, OrderingFilter]
+
+    ordering_fields = [
+    "name",
+    "starting_price",
+]
+    search_fields = [
+        "name",
+        "brand",
+        "description",
+        "category__name",
+    ]
+
+    def get_queryset(self):
+        available_variants = Q(
+            variants__is_active=True,
+            variants__stock__gt=0,
+        )
+
+        return (
+            Product.objects
+            .filter(
+                deleted_at__isnull=True,
+                is_active=True,
+                is_published=True,
+                category__deleted_at__isnull=True,
+            )
+            .filter(available_variants)            
+            .distinct()
+            .select_related("category")
+            .annotate(
+                starting_price=Min(
+                    "variants__price",
+                    filter=available_variants,
+                )
+            )
+            .prefetch_related(
+                Prefetch(
+                    "images",
+                    queryset=ProductImage.objects.order_by(
+                        "display_order",
+                        "id",
+                    ),
+                    to_attr="public_images",
+                )
+            )
+            .order_by("-created_at", "-id")
+        )
+
+    def filter_queryset(self, queryset):
+    # Apply the existing search filter first.
+        queryset = super().filter_queryset(queryset)
+
+        category_id = self.request.query_params.get("category")
+
+        if category_id:
+            try:
+                category_id = int(category_id)
+            except ValueError:
+                raise ValidationError({"category": "Enter a valid category ID."})
+
+            if category_id <= 0:
+                raise ValidationError({"category": "Category ID must be positive."})
+
+            queryset = queryset.filter(category_id=category_id)
+
+        min_price = self.request.query_params.get("min_price")
+        max_price = self.request.query_params.get("max_price")
+
+        try:
+            if min_price is not None:
+                min_price = Decimal(min_price)
+
+                if not min_price.is_finite() or min_price < 0:
+                    raise InvalidOperation
+
+            if max_price is not None:
+                max_price = Decimal(max_price)
+
+                if not max_price.is_finite() or max_price < 0:
+                    raise InvalidOperation
+
+        except (InvalidOperation, ValueError):
+            raise ValidationError({
+                "price": "Enter valid non-negative price values."
+            })
+
+        if (
+            min_price is not None
+            and max_price is not None
+            and min_price > max_price
+        ):
+            raise ValidationError({
+                "price": "Minimum price cannot exceed maximum price."
+            })
+
+        if min_price is not None:
+            queryset = queryset.filter(starting_price__gte=min_price)
+
+        if max_price is not None:
+            queryset = queryset.filter(starting_price__lte=max_price)
+
+        return queryset
+
+
+
+class CustomerProductDetailView(generics.RetrieveAPIView):
+
+    serializer_class = CustomerProductDetailSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return (
+            Product.objects
+            .filter(
+                deleted_at__isnull=True,
+                is_active=True,
+                is_published=True,
+                category__deleted_at__isnull=True,
+            )
+            .select_related("category")
+            .prefetch_related(
+                Prefetch(
+                    "images",
+                    queryset=ProductImage.objects.order_by(
+                        "display_order", "id"
+                    ),
+                    to_attr="public_images",
+                ),
+                Prefetch(
+                    "variants",
+                    queryset=ProductVariant.objects.filter(
+                        is_active=True
+                    ).order_by("id"),
+                    to_attr="public_variants",
+                ),
+            )
         )
 
 

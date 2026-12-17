@@ -34,6 +34,18 @@ class CategorySerializer(serializers.ModelSerializer):
 
             return value
 
+
+class CustomerCategorySerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Category
+
+        fields = [
+            "id",
+            "name",
+        ]
+
+
 class AdminProductListSerializer(serializers.ModelSerializer):
 
     category_name = serializers.CharField(
@@ -66,6 +78,118 @@ class AdminProductListSerializer(serializers.ModelSerializer):
             "is_published",
             "created_at",
             "updated_at",
+        ]
+
+
+
+class CustomerProductListSerializer(serializers.ModelSerializer):
+
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True
+    )
+
+    starting_price = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True
+    )
+
+    primary_image = serializers.SerializerMethodField()
+
+    def get_primary_image(self, obj):
+        images = getattr(obj, "public_images", [])
+
+        primary = next(
+            (image for image in images if image.is_primary),
+            None
+        )
+
+        if primary is None and images:
+            primary = images[0]
+
+        return primary.image.url if primary else None
+
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "name",
+            "brand",
+            "category_name",
+            "starting_price",
+            "primary_image",
+        ]
+
+
+
+class CustomerProductImageSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ProductImage
+        fields = [
+            "id",
+            "image",
+            "alt_text",
+            "display_order",
+            "is_primary",
+        ]
+
+
+class CustomerProductVariantSerializer(serializers.ModelSerializer):
+
+    is_available = serializers.SerializerMethodField()
+
+    def get_is_available(self, obj):
+        return obj.stock > 0
+
+    class Meta:
+        model = ProductVariant
+        fields = [
+            "id",
+            "name",
+            "condition",
+            "condition_grade",
+            "price",
+            "compare_at_price",
+            "is_available",
+        ]
+
+
+class CustomerProductDetailSerializer(serializers.ModelSerializer):
+
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True
+    )
+    category_id = serializers.IntegerField(read_only=True)
+
+    images = CustomerProductImageSerializer(
+        source="public_images",
+        many=True,
+        read_only=True
+    )
+
+    variants = CustomerProductVariantSerializer(
+        source="public_variants",
+        many=True,
+        read_only=True
+    )
+
+    class Meta:
+        model = Product
+
+        fields = [
+            "id",
+            "name",
+            "brand",
+            "category_id",
+            "category_name",
+            "description",
+            "highlights",
+            "images",
+            "variants",
         ]
 
 

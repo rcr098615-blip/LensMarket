@@ -26,4 +26,5 @@ urlpatterns = [
     path("api/cart/",include("cart.urls")),
     path("api/orders/", include("orders.urls")),
     path("api/wallet/", include("wallet.urls")),
+    path("api/wishlist/", include("wishlist.urls")),
 ]

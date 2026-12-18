@@ -4,7 +4,7 @@ import { useAuth } from "../../../context/useAuth";
 import { useCart } from "../../../context/useCart";
 import { getCustomerProductDetail } from "../services/catalogService";
 import SiteHeader from "../../home/components/SiteHeader";
-
+import WishlistButton from "../../wishlist/components/WishlistButton";
 
 
 export default function ProductDetailPage()
@@ -117,8 +117,18 @@ export default function ProductDetailPage()
         <main className="min-h-screen bg-[#0D1420] px-6 py-12 text-[#f5f5f4]">
             <div className="mx-auto max-w-7xl">
                 <p className="text-sm text-sky-400">{product.category_name}</p>
-                <h1 className="mt-4 text-4xl font-light">{product.name}</h1>
+
+                <div className="mt-4 flex items-start justify-between gap-4">
+                <div>
+                <h1 className="text-4xl font-light">{product.name}</h1>
                 <p className="mt-2 text-white/50">{product.brand}</p>
+                </div>
+
+                <WishlistButton
+                    productId={product.id}
+                    containerClassName="shrink-0"
+                />
+                </div>
                 <section className="mt-10 max-w-4xl">
     {selectedImage ? (
         <>

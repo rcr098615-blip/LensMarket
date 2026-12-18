@@ -25,6 +25,8 @@ import ProductDetailPage from "../features/catalog/pages/ProductDetailPage";
 import CartPage from "../features/cart/pages/CartPage";
 import CheckoutPage from "../features/checkout/pages/CheckoutPage";
 
+import WishlistPage from "../features/wishlist/pages/WishlistPage";
+
 import ProtectedRoute from "./ProtectedRoute";
 import AdminProtectedRoute from "./AdminProtectedRoute";
 import PageTransitionLayout from "./PageTransitionLayout";
@@ -77,6 +79,15 @@ export default function AppRouter() {
                             </ProtectedRoute>
                         }
                     />
+
+                    <Route
+    path="/wishlist"
+    element={
+        <ProtectedRoute>
+            <WishlistPage />
+        </ProtectedRoute>
+    }
+/>
 
                     <Route
                         path="/checkout"

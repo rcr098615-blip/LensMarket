@@ -143,31 +143,58 @@ export default function CartPage() {
 
                                             <div className="flex flex-wrap justify-between gap-5">
 
-                                                <div className="min-w-0 flex-1">
+<div className="flex min-w-0 flex-1 gap-4">
 
-                                                    <p className="text-xs text-sky-400">
-                                                        {item.product_name}
-                                                    </p>
+    {/* Clickable product image */}
+    <Link
+        to={`/products/${item.product_id}`}
+        className="h-28 w-28 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0D1420]"
+    >
+        {item.primary_image ? (
+            <img
+                src={item.primary_image}
+                alt={item.product_name}
+                className="h-full w-full object-cover transition duration-300 hover:scale-105"
+            />
+        ) : (
+            <div className="flex h-full items-center justify-center text-xs text-white/40">
+                No image
+            </div>
+        )}
+    </Link>
 
-                                                    <h2 className="mt-2 text-lg font-semibold">
-                                                        {item.variant_name}
-                                                    </h2>
+    <div className="min-w-0 flex-1">
 
-                                                    <p className="mt-3 text-sm text-white/60">
-                                                        Unit price: {formatPrice(item.unit_price)}
-                                                    </p>
+        {/* Clickable product information */}
+        <Link
+            to={`/products/${item.product_id}`}
+            className="group inline-block"
+        >
+            <p className="text-xs text-sky-400">
+                {item.product_name}
+            </p>
 
-                                                    <p className="mt-1 text-sm text-white/60">
-                                                        Available stock: {item.stock}
-                                                    </p>
+            <h2 className="mt-2 text-lg font-semibold transition group-hover:text-sky-300">
+                {item.variant_name}
+            </h2>
+        </Link>
 
-                                                    {item.quantity > item.stock && (
-                                                        <p className="mt-2 text-sm text-red-400">
-                                                            Requested quantity exceeds available stock.
-                                                        </p>
-                                                    )}
+        <p className="mt-3 text-sm text-white/60">
+            Unit price: {formatPrice(item.unit_price)}
+        </p>
 
-                                                </div>
+        <p className="mt-1 text-sm text-white/60">
+            Available stock: {item.stock}
+        </p>
+
+        {item.quantity > item.stock && (
+            <p className="mt-2 text-sm text-red-400">
+                Requested quantity exceeds available stock.
+            </p>
+        )}
+
+    </div>
+</div>
 
 
                                                 <div className="text-right">

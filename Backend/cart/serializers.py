@@ -11,6 +11,11 @@ class CartItemSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    product_id = serializers.IntegerField(
+    source="variant.product.id",
+    read_only=True
+    )
+
     product_name = serializers.CharField(
         source="variant.product.name",
         read_only=True
@@ -35,6 +40,21 @@ class CartItemSerializer(serializers.ModelSerializer):
 
     line_total = serializers.SerializerMethodField()
 
+    primary_image = serializers.SerializerMethodField()
+
+    def get_primary_image(self, obj):
+        images = getattr(obj.variant.product, "public_images", [])
+
+        primary = next(
+        (image for image in images if image.is_primary),
+        None
+        )
+
+        if primary is None and images:
+            primary = images[0]
+
+        return primary.image.url if primary else None
+
     def get_line_total(self, obj):
         total = obj.variant.price * obj.quantity
         return format(total, ".2f")
@@ -44,7 +64,9 @@ class CartItemSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "variant_id",
+            "product_id",
             "product_name",
+            "primary_image",
             "variant_name",
             "unit_price",
             "quantity",

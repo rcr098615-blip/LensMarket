@@ -7,7 +7,28 @@ from rest_framework.views import APIView
 from accounts.permissions import IsActiveCustomer
 from cart.models import Cart, CartItem
 from cart.serializers import CartSerializer, AddCartItemSerializer,UpdateCartItemSerializer
-from catalog.models import ProductVariant
+from catalog.models import ProductVariant, ProductImage
+
+
+def get_cart_with_items(cart_id):
+    return Cart.objects.prefetch_related(
+        Prefetch(
+            "items",
+            queryset=CartItem.objects.select_related(
+                "variant",
+                "variant__product"
+            ).prefetch_related(
+                Prefetch(
+                    "variant__product__images",
+                    queryset=ProductImage.objects.order_by(
+                        "display_order",
+                        "id"
+                    ),
+                    to_attr="public_images"
+                )
+            )
+        )
+    ).get(pk=cart_id)
 
 
 class CartDetailView(APIView):
@@ -20,15 +41,7 @@ class CartDetailView(APIView):
             user=request.user
         )
 
-        cart = Cart.objects.prefetch_related(
-            Prefetch(
-                "items",
-                queryset=CartItem.objects.select_related(
-                    "variant",
-                    "variant__product"
-                )
-            )
-        ).get(pk=cart.pk)
+        cart = get_cart_with_items(cart.pk)
 
         serializer = CartSerializer(cart)
 
@@ -114,15 +127,7 @@ class CartItemCreateView(APIView):
             cart.save(update_fields=["updated_at"])
 
         # 7. Fetch the updated cart.
-            cart = Cart.objects.prefetch_related(
-            Prefetch(
-                "items",
-                queryset=CartItem.objects.select_related(
-                    "variant",
-                    "variant__product"
-                )
-            )
-        ).get(pk=cart.pk)
+        cart = get_cart_with_items(cart.pk)
 
         return Response(CartSerializer(cart).data,status=status.HTTP_201_CREATED)
 
@@ -198,15 +203,7 @@ class CartItemDetailView(APIView):
             cart.save(update_fields=["updated_at"])
 
         # 6. Fetch the updated cart.
-            cart = Cart.objects.prefetch_related(
-            Prefetch(
-                "items",
-                queryset=CartItem.objects.select_related(
-                    "variant",
-                    "variant__product"
-                )
-            )
-        ).get(pk=cart.pk)
+        cart = get_cart_with_items(cart.pk)
 
         return Response(CartSerializer(cart).data)
 
@@ -247,14 +244,6 @@ class CartItemDetailView(APIView):
             cart.save(update_fields=["updated_at"])
 
         # 5. Fetch the updated cart.
-            cart = Cart.objects.prefetch_related(
-            Prefetch(
-                "items",
-                queryset=CartItem.objects.select_related(
-                    "variant",
-                    "variant__product"
-                )
-            )
-        ).get(pk=cart.pk)
+        cart = get_cart_with_items(cart.pk)
 
         return Response(CartSerializer(cart).data)

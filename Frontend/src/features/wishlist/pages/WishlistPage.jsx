@@ -254,25 +254,22 @@ export default function WishlistPage() {
 
                                             {/* Product image */}
 
-                                            <div className="h-48 w-full shrink-0 overflow-hidden rounded-lg bg-white/5 sm:w-56">
-
+                                            <Link
+                                                to={`/products/${product.id}`}
+                                                className="group block h-48 w-full shrink-0 overflow-hidden rounded-lg bg-white/5 sm:w-56"
+                                                >
                                                 {product.primary_image ? (
-
                                                     <img
                                                         src={product.primary_image}
                                                         alt={product.name}
-                                                        className="h-full w-full object-cover"
+                                                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                                     />
-
-                                                ) : (
-
-                                                    <div className="flex h-full items-center justify-center text-sm text-white/30">
-                                                        No image available
-                                                    </div>
-
-                                                )}
-
-                                            </div>
+                                                    ) : (
+                                                        <div className="flex h-full items-center justify-center text-sm text-white/30">
+                                                            No image available
+                                                        </div>
+                                                        )}
+                                                    </Link>
 
 
                                             {/* Product information */}
@@ -283,9 +280,14 @@ export default function WishlistPage() {
                                                     {product.brand}
                                                 </p>
 
-                                                <h2 className="mt-2 text-xl font-semibold">
-                                                    {product.name}
-                                                </h2>
+                                                <Link
+                                                    to={`/products/${product.id}`}
+                                                    className="group inline-block"
+                                                >
+                                                    <h2 className="mt-2 text-xl font-semibold transition-colors group-hover:text-sky-300">
+                                                        {product.name}
+                                                    </h2>
+                                                </Link>
 
                                                 <p className="mt-1 text-sm text-white/50">
                                                     {product.category_name}

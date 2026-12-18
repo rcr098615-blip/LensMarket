@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../../context/useAuth";
 import SiteHeader from "../../home/components/SiteHeader";
 import { Link } from "react-router-dom";
-
+import WishlistButton from "../../wishlist/components/WishlistButton";
 
 import {
     getCustomerCategories,
@@ -304,39 +304,53 @@ if (!cancelled)
 ) : (
     <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => (
-    <Link
+    <div
         key={product.id}
-        to={`/products/${product.id}`}
-        className="block overflow-hidden rounded-xl border border-white/10 bg-[#14213a] transition hover:border-sky-400/60 hover:shadow-lg hover:shadow-sky-900/20"
+        className="relative overflow-hidden rounded-xl border border-white/10 bg-[#14213a] transition hover:border-sky-400/60 hover:shadow-lg hover:shadow-sky-900/20"
     >
-                {product.primary_image && (
-                    <img
-                        src={product.primary_image}
-                        alt={product.name}
-                        className="h-64 w-full object-cover"
-                    />
-                )}
-                
 
-                <div className="p-5">
-                    <p className="text-xs text-sky-400">
-                        {product.brand}
-                    </p>
+        <WishlistButton
+            productId={product.id}
+            containerClassName="absolute right-4 top-4 z-10"
+        />
 
-                    <h2 className="mt-2 text-lg font-semibold">
-                        {product.name}
-                    </h2>
+        <Link
+            to={`/products/${product.id}`}
+            className="block"
+        >
 
-                    <p className="mt-1 text-sm text-white/50">
-                        {product.category_name}
-                    </p>
+            {product.primary_image && (
+                <img
+                    src={product.primary_image}
+                    alt={product.name}
+                    className="h-64 w-full object-cover"
+                />
+            )}
 
-                    <p className="mt-4 text-lg font-semibold">
-                        ₹{Number(product.starting_price).toLocaleString("en-IN")}
-                    </p>
-                </div>
-            </Link>
-        ))}
+            <div className="p-5">
+
+                <p className="text-xs text-sky-400">
+                    {product.brand}
+                </p>
+
+                <h2 className="mt-2 text-lg font-semibold">
+                    {product.name}
+                </h2>
+
+                <p className="mt-1 text-sm text-white/50">
+                    {product.category_name}
+                </p>
+
+                <p className="mt-4 text-lg font-semibold">
+                    ₹{Number(product.starting_price).toLocaleString("en-IN")}
+                </p>
+
+            </div>
+
+        </Link>
+
+    </div>
+))}
     </div>
 )}
 

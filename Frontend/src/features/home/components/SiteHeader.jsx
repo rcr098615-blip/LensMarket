@@ -1,9 +1,13 @@
 
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/useAuth";
+import { useWishlist } from "../../../context/useWishlist";
+
 
 export default function SiteHeader() {
     const { isAuthenticated, logout } = useAuth();
+    const { wishlist } = useWishlist();
+    const wishlistCount = wishlist?.length ?? 0;
     const navigate = useNavigate();
 
     const handleLogout = async () => {
@@ -47,7 +51,8 @@ export default function SiteHeader() {
                     {isAuthenticated && (
                         <>
                             <NavLink to="/wishlist" className={linkClass}>
-                                Wishlist
+                            Wishlist
+                             {wishlistCount > 0 && ` (${wishlistCount})`}
                             </NavLink>
 
                             <NavLink to="/cart" className={linkClass}>

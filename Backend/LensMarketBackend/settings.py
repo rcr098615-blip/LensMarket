@@ -32,7 +32,42 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "False").strip().lower() == "true"
 
-ALLOWED_HOSTS = []
+#allowed hosts
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        "DJANGO_ALLOWED_HOSTS",
+        "localhost,127.0.0.1"
+    ).split(",")
+    if host.strip()
+]
+
+#cors allowed origin
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173"
+    ).split(",")
+    if origin.strip()
+]
+
+
+# Production cookie security
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# HTTPS settings for production
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+else:
+    SECURE_SSL_REDIRECT = False
+
+
+# Additional browser security
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
 
 
 # Application definition
@@ -62,6 +97,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -149,22 +185,29 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+S3_STORAGE_OPTIONS = {
+    "bucket_name": "lensmarket-media-872769122038-ap-southeast-2-an",
+    "region_name": "ap-southeast-2",
+    "file_overwrite": False,
+}
+
+AWS_S3_SESSION_PROFILE = os.getenv("AWS_S3_SESSION_PROFILE")
+
+if AWS_S3_SESSION_PROFILE:
+    S3_STORAGE_OPTIONS["session_profile"] = AWS_S3_SESSION_PROFILE
 
 
 STORAGES = {
-    "default":{
-        "BACKEND":"storages.backends.s3.S3Storage",
-
-        "OPTIONS":{
-            "bucket_name":"lensmarket-media-872769122038-ap-southeast-2-an",
-            "region_name":"ap-southeast-2",
-            "session_profile":"lensmarket-dev",
-            "file_overwrite": False
-        }
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": S3_STORAGE_OPTIONS,
     },
-    "staticfiles":{
-        "BACKEND":"django.contrib.staticfiles.storage.StaticFilesStorage"
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
     }
 }
 
@@ -193,7 +236,7 @@ REST_FRAMEWORK = {
     ),
 }
 
-CORS_ALLOWED_ORIGINS=["http://localhost:5173",]
+
 
 
 JWT_SIGNING_KEY = os.getenv("JWT_SIGNING_KEY")

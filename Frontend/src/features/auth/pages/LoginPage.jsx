@@ -1,75 +1,7 @@
-// import {useState} from 'react';
-// import {useNavigate} from 'react-router-dom';
-
-// export default function Login()
-// {
-//     const navigate = useNavigate();
-//     const [data,setData] = useState({"email":"","password":""})
-
-//     const handleChange = (e) => {
-//         const {name ,value}= e.target;
-
-//     setData((prev) => ({...prev,[name]:value}));
-// }
-//     const onSubmit = async (e) => {
-//         e.preventDefault();
-
-//             try
-//             {
-//                 const response = await fetch("/api/auth/login/", {
-//                     method:"POST", headers:{ "Content-Type" : "application/json",},
-//                     body:JSON.stringify(data),
-//                 });
-//                 const result = await response.json()
-//                 if(response.ok)
-//                 {
-//                     if(result.access && result.refresh)
-//                     {
-//                         sessionStorage.setItem("accessToken",result.access);
-//                         sessionStorage.setItem("refreshToken",result.refresh);
-//                         navigate("/account")
-//                     }
-//                     else
-//                     {
-//                         throw new Error("Token verification failed.")
-//                     }
-
-//                 }
-//                 else
-//                 {
-//                     throw new Error(result.email || result.detail || result.message || `HTTP Error! Status: ${response.status}`)
-
-//                 }
-//             }
-//             catch(error)
-//             {
-//                 console.error("POST request failed:",error.message);
-//             }
-
-
-// }
-//     return(
-//         <div>
-//             <form onSubmit={onSubmit}>
-//                 <div>
-//                     <label htmlFor="email">E-Mail</label>
-//                     <input type="email" name="email" id="email" value={data.email} onChange={handleChange} placeholder="123@gmail.com" required/>
-//                 </div>
-//                 <div>
-//                     <label htmlFor="password">Password</label>
-//                     <input type="password" name="password" id="password" value={data.password} onChange={handleChange} required/>
-//                 </div>
-//                 <button type="submit" >Sign-in</button>
-//             </form>
-//         </div>
-//     )
-// }
-
-
 import  {useAuth} from "../../../context/useAuth";
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-
+import { apiUrl } from "../../../config/api";
 
 const labelClass = "mb-2 block text-[11px] font-medium uppercase tracking-[0.12em] text-slate-300";
 const inputWrap =
@@ -111,7 +43,7 @@ useEffect(() => {
     setError("");
 
     try {
-      const response = await fetch("/api/auth/login/", {
+      const response = await fetch(apiUrl("/api/auth/login/"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),

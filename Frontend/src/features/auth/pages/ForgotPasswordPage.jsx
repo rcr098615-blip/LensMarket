@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {useNavigate,Link} from "react-router-dom";
+import { apiUrl } from "../../../config/api";
 
 export default function ForgotPasswordPage()
 {
@@ -17,7 +18,7 @@ export default function ForgotPasswordPage()
 
         try
         {
-            const response = await fetch("/api/auth/forgot-password/",
+            const response = await fetch(apiUrl("/api/auth/forgot-password/"),
                 {method:"POST",headers:{"Content-Type":"application/json",},
                 body:JSON.stringify({email})});
 

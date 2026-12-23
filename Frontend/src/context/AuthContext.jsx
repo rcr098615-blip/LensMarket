@@ -7,7 +7,7 @@ import {
     useState,
 } from "react";
 import AuthContext from "./auth-context";
-
+import { apiUrl } from "../config/api";
 
 export function AuthProvider({ children }) {
     const [accessToken, setAccessToken] = useState(
@@ -70,7 +70,7 @@ const [userLoading, setUserLoading] = useState(
     if (!currentRefreshToken) return;
 
     try {
-        await fetch("/api/auth/logout/", {
+        await fetch(apiUrl("/api/auth/logout/"), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -97,7 +97,7 @@ const [userLoading, setUserLoading] = useState(
 
             const refreshPromise = (async () => {
                 try {
-                    const response = await fetch("/api/auth/token/refresh/", {
+                    const response = await fetch(apiUrl("/api/auth/token/refresh/"), {
                         method: "POST",
                         headers: {
                             "Content-Type": "application/json",
@@ -164,7 +164,7 @@ const [userLoading, setUserLoading] = useState(
             headers.set("Authorization", `Bearer ${accessTokenUsed}`);
         }
 
-        const response = await fetch(url, {
+        const response = await fetch(apiUrl(url), {
             ...fetchOptions,
             headers,
         });
@@ -195,7 +195,7 @@ const [userLoading, setUserLoading] = useState(
 
         // Retry the original request exactly once. FormData bodies remain FormData;
         // this helper deliberately does not set Content-Type.
-        const retryResponse = await fetch(url, {
+        const retryResponse = await fetch(apiUrl(url), {
             ...fetchOptions,
             headers: retryHeaders,
         });

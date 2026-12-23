@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { apiUrl } from "../../../config/api";
 
 export default function RegisterPage() {
     const navigate = useNavigate();
@@ -47,7 +48,7 @@ const handleChange = (e) => {
         setLoading(true);
 
         try {
-            const response = await fetch("/api/auth/register/", {
+            const response = await fetch(apiUrl("/api/auth/register/"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"

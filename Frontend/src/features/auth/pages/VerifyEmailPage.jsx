@@ -1,6 +1,8 @@
 
 import { useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
+import { apiUrl } from "../../../config/api";
+
 
 export default function VerifyPage() {
     const location = useLocation();
@@ -38,7 +40,7 @@ export default function VerifyPage() {
         setVerifying(true);
 
         try {
-            const response = await fetch("/api/auth/verify-email/", {method: "POST",
+            const response = await fetch(apiUrl("/api/auth/verify-email/"), {method: "POST",
                 headers: { "Content-Type": "application/json",},
                 body: JSON.stringify({email: email.trim(),otp_code: otp,
                 }),
@@ -80,7 +82,7 @@ export default function VerifyPage() {
         setResending(true);
 
         try {
-            const response = await fetch("/api/auth/resend-otp/", {
+            const response = await fetch(apiUrl("/api/auth/resend-otp/"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

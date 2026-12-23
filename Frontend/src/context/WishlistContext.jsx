@@ -29,7 +29,9 @@ export function WishlistProvider({ children }) {
     const userId = user?.id;
     const currentUserIdRef = useRef(userId);
 
-    currentUserIdRef.current = userId;
+    useEffect(() => {
+        currentUserIdRef.current = userId;
+    }, [userId]);
 
     const isCustomer = Boolean(
         isAuthenticated && user?.role === "customer"
@@ -48,13 +50,6 @@ export function WishlistProvider({ children }) {
         let cancelled = false;
 
         if (!isAuthenticated) {
-
-            setWishlistState({
-                ownerId: null,
-                data: null,
-                error: "",
-            });
-
             return;
         }
 
@@ -64,13 +59,6 @@ export function WishlistProvider({ children }) {
 
         // Wishlist is exclusively for customer accounts.
         if (user?.role !== "customer") {
-
-            setWishlistState({
-                ownerId: userId,
-                data: [],
-                error: "",
-            });
-
             return;
         }
 
@@ -126,7 +114,7 @@ export function WishlistProvider({ children }) {
             : null
     );
 
-    const wishlistError = hasCurrentWishlist
+    const wishlistError = isCustomer && hasCurrentWishlist
         ? wishlistState.error
         : "";
 

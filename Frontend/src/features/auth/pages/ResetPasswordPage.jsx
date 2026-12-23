@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
+import { apiUrl } from "../../../config/api";
 
 export default function ResetPasswordPage() {
     const location = useLocation();
@@ -45,7 +46,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
         setLoading(true);
 
         try {
-            const response = await fetch("/api/auth/reset-password/", {
+            const response = await fetch(apiUrl("/api/auth/reset-password/"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"

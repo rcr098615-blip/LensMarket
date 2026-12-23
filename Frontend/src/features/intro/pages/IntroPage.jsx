@@ -1,6 +1,6 @@
 import {useNavigate} from 'react-router-dom';
 import {useState,useEffect} from 'react';
-
+import { apiUrl } from "../../../config/api";
 
 export default function IntroPage()
 {
@@ -11,7 +11,7 @@ export default function IntroPage()
     {
         try
         {
-            const response = await fetch("http://127.0.0.1:8000/api/public/intro-asset/");
+            const response = await fetch(apiUrl("/api/public/intro-asset/"));
 
             if(!response.ok)
             {

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import {useAuth} from "../../../context/useAuth";
-
+import { apiUrl } from "../../../config/api";
 
 
 const emptyAddress = {
@@ -103,7 +103,7 @@ export default function AddressBook()
         const timer = setTimeout(async () => {
             try {
                 const response = await fetch(
-                    `/api/accounts/pincode/${pincode}/`,
+                    apiUrl(`/api/accounts/pincode/${pincode}/`),
                     {
                         signal: controller.signal,
                     }

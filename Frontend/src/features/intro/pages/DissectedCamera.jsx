@@ -1,6 +1,6 @@
 import {useNavigate} from 'react-router-dom';
 import {useState,useEffect} from 'react';
-
+import { apiUrl } from "../../../config/api";
 
 export default function Dissected_Page()
 {
@@ -11,7 +11,7 @@ export default function Dissected_Page()
     {
         try
         {
-            const response = await fetch("/api/public/dissect-camera/");
+            const response = await fetch(apiUrl("/api/public/dissect-camera/"));
 
             if(!response.ok)
             {

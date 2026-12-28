@@ -125,6 +125,8 @@ export default function StorePage() {
               </span>
 
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0D1420]/90 to-transparent p-6">
+
+                {/* image goes here  */}
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-400">
                   Explore your perspective
                 </p>
@@ -132,6 +134,7 @@ export default function StorePage() {
                 <p className="mt-1 text-xl font-semibold">
                   Made for the frame ahead.
                 </p>
+
               </div>
             </div>
           </section>

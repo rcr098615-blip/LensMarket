@@ -27,6 +27,10 @@ export function CartProvider({ children }) {
 
     const userId = user?.id;
 
+    const isCustomer = Boolean(
+        isAuthenticated && user?.role === "customer"
+    );
+
     const [cartState, setCartState] = useState({
         ownerId: null,
         data: null,
@@ -39,7 +43,7 @@ export function CartProvider({ children }) {
 
         let cancelled = false;
 
-        if (!isAuthenticated || userLoading || !userId) {
+        if (!isAuthenticated || userLoading || !userId || !isCustomer) {
             return;
         }
 
@@ -75,19 +79,19 @@ export function CartProvider({ children }) {
             cancelled = true;
         };
 
-    }, [apiFetch, isAuthenticated, userLoading, userId]);
+    }, [apiFetch, isAuthenticated, userLoading, userId,isCustomer]);
 
 
     // Expose cart data only to its owning customer.
     const hasCurrentCart = Boolean(
-        userId && cartState.ownerId === userId
+        isCustomer &&
+        userId &&
+        cartState.ownerId === userId
     );
 
-    const cart = (
-        isAuthenticated && hasCurrentCart
-            ? cartState.data
-            : null
-    );
+    const cart = hasCurrentCart
+        ? cartState.data
+        : null;
 
     const cartError = hasCurrentCart
         ? cartState.error
@@ -97,7 +101,7 @@ export function CartProvider({ children }) {
         isAuthenticated &&
         (
             userLoading ||
-            (userId && !hasCurrentCart)
+            (isCustomer && userId && !hasCurrentCart)
         )
     );
 
@@ -105,7 +109,7 @@ export function CartProvider({ children }) {
     // Refresh the saved cart.
     const refreshCart = useCallback(async () => {
 
-        if (!isAuthenticated || !userId) {
+        if (!isCustomer || !userId) {
             return null;
         }
 
@@ -119,11 +123,15 @@ export function CartProvider({ children }) {
 
         return data;
 
-    }, [apiFetch, isAuthenticated, userId]);
+    }, [apiFetch, isCustomer, userId]);
 
 
     // Add an item.
     const addItem = useCallback(async (variantId, quantity = 1) => {
+
+        if (!isCustomer || !userId) {
+            throw new Error("Only customer accounts can use Cart.");
+        }
 
         const data = await addCartItem(
             apiFetch,
@@ -139,11 +147,15 @@ export function CartProvider({ children }) {
 
         return data;
 
-    }, [apiFetch, userId]);
+    }, [apiFetch, userId,isCustomer]);
 
 
     // Update quantity.
     const updateItem = useCallback(async (itemId, quantity) => {
+
+        if (!isCustomer || !userId) {
+            throw new Error("Only customer accounts can use Cart.");
+        }
 
         const data = await updateCartItem(
             apiFetch,
@@ -159,11 +171,15 @@ export function CartProvider({ children }) {
 
         return data;
 
-    }, [apiFetch, userId]);
+    }, [apiFetch, userId,isCustomer]);
 
 
     // Remove an item.
     const removeItem = useCallback(async (itemId) => {
+
+        if (!isCustomer || !userId) {
+            throw new Error("Only customer accounts can use Cart.");
+        }
 
         const data = await removeCartItem(
             apiFetch,
@@ -178,7 +194,7 @@ export function CartProvider({ children }) {
 
         return data;
 
-    }, [apiFetch, userId]);
+    }, [apiFetch, userId,isCustomer]);
 
 
     // Calculate the total quantity of products.

@@ -11,7 +11,12 @@ export default function ProductDetailPage()
 {
     const { id } = useParams();
     const navigate = useNavigate();
-    const { apiFetch, isAuthenticated } = useAuth();
+        const {
+        apiFetch,
+        isAuthenticated,
+        user,
+        userLoading,
+    } = useAuth();
     const { addItem, cart, cartLoading } = useCart();
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -21,6 +26,21 @@ export default function ProductDetailPage()
     const [addingToCart, setAddingToCart] = useState(false);
     
     const [cartError, setCartError] = useState("");
+
+    const isCustomer = Boolean(
+        isAuthenticated &&
+        !userLoading &&
+        user?.role === "customer"
+    );
+
+    const isAdmin = Boolean(
+        isAuthenticated &&
+        !userLoading &&
+        user?.role === "admin" &&
+        user?.is_staff === true
+    );
+
+    const canShowShoppingActions = !isAuthenticated || isCustomer;
 
     const cartItem = cart?.items?.find(
     (item) => item.variant_id === selectedVariant?.id
@@ -70,6 +90,10 @@ export default function ProductDetailPage()
 
     if (!isAuthenticated) {
         navigate("/login");
+        return;
+    }
+
+    if (!isCustomer) {
         return;
     }
 
@@ -123,11 +147,12 @@ export default function ProductDetailPage()
                 <h1 className="text-4xl font-light">{product.name}</h1>
                 <p className="mt-2 text-white/50">{product.brand}</p>
                 </div>
-
+                {canShowShoppingActions && (
                 <WishlistButton
                     productId={product.id}
                     containerClassName="shrink-0"
                 />
+                )}
                 </div>
                 <section className="mt-10 max-w-4xl">
     {selectedImage ? (
@@ -239,6 +264,7 @@ export default function ProductDetailPage()
     </p>
 )}
 
+    {canShowShoppingActions && (
     <section className="mt-8 max-w-4xl">
 
     <button
@@ -291,6 +317,13 @@ export default function ProductDetailPage()
     
 
 </section>
+    )}
+
+    {isAdmin && (
+    <p className="mt-8 text-sm text-white/50">
+        Admin preview · Shopping actions are available to customer accounts.
+    </p>
+)}
 
 
         <section className="mt-12 max-w-4xl border-t border-white/10 pt-8">

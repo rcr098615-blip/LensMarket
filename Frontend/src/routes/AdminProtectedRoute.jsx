@@ -6,9 +6,9 @@ export default function AdminProtectedRoute({ children }) {
 
 
 
-    // 1. Not logged in? Go to login.
+    // 1. Not logged in? Return to the public storefront.
     if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/store" replace />;
     }
 
     // 2. Still retrieving user information? Wait.

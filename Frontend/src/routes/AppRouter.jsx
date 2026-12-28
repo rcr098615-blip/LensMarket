@@ -39,6 +39,7 @@ import AdminOrderDetail from "../features/admin/pages/AdminOrderDetail";
 import AdminReturns from "../features/admin/pages/AdminReturns";
 
 import WalletPage from "../features/wallet/pages/WalletPage";
+import NotFoundPage from "../features/errors/pages/NotFoundPage";
 
 
 export default function AppRouter() {
@@ -199,6 +200,12 @@ export default function AppRouter() {
                         <AdminReturns />
                     </AdminProtectedRoute>
                     }
+                />
+
+                {/* Catch-all route for unknown URLs */}
+                <Route
+                    path="*"
+                    element={<NotFoundPage />}
                 />
 
             </Routes>

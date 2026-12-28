@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children }) {
     } = useAuth();
 
     if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to="/store" replace />;
     }
 
     if (userLoading) {

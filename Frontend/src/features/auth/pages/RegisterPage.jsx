@@ -79,14 +79,39 @@ if (!response.ok) {
         : "Registration failed. Please check your details and try again.";
 
     if (response.status >= 500) {
-        setCanTryVerification(true);
-    }
+    setCanTryVerification(true);
+
+    sessionStorage.setItem(
+        "pendingVerificationEmail",
+        data.email.trim()
+    );
+
+    sessionStorage.setItem(
+        "registrationOtpRequestedAt",
+        String(Date.now())
+    );
+
+    sessionStorage.setItem(
+        "registrationOtpRequestedEmail",
+        data.email.trim().toLowerCase()
+    );
+}
 
     throw new Error(
         errorMessages.join(" ") || fallbackMessage
     );
 }
 sessionStorage.setItem("pendingVerificationEmail", data.email);
+
+sessionStorage.setItem(
+    "registrationOtpRequestedAt",
+    String(Date.now())
+);
+sessionStorage.setItem(
+    "registrationOtpRequestedEmail",
+    data.email.trim().toLowerCase()
+);
+
 sessionStorage.removeItem("registrationRecovery");
 
 navigate("/verify", {

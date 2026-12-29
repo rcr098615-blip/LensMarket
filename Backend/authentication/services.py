@@ -136,6 +136,20 @@ def can_resend_registration_otp(user):
     else:
         return True
 
+def can_resend_password_reset_otp(user):
+
+    latest_otp = AuthOTP.objects.filter(
+        user=user,
+        purpose=AuthOTP.Purpose.PASSWORD_RESET,
+    ).order_by("-created_at").first()
+
+    if not latest_otp:
+        return True
+
+    return timezone.now() >= (
+        latest_otp.created_at +
+        timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
+    )
 
 def can_resend_email_change_otp(user):
 

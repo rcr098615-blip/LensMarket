@@ -22,6 +22,7 @@ from authentication.services import (
     issue_email_change_otp,
     send_email_change_notification,
     revoke_other_sessions,
+    can_resend_password_reset_otp,
 )
 from rest_framework.response import Response
 from rest_framework import status
@@ -33,6 +34,7 @@ from django.db import transaction,IntegrityError
 class RegistrationView(generics.CreateAPIView):
     permission_classes = [AllowAny]
     serializer_class = RegistrationSerializer
+    throttle_scope = "auth_registration"
 
     def perform_create(self,serializer):
 
@@ -44,6 +46,7 @@ class RegistrationView(generics.CreateAPIView):
 class EmailVerificationView(generics.GenericAPIView):
     permission_classes = [AllowAny]
     serializer_class = EmailVerificationSerializer
+    throttle_scope = "auth_email_verify"
 
     def post(self,request):
 
@@ -73,6 +76,7 @@ class EmailVerificationView(generics.GenericAPIView):
 class LoginView(TokenObtainPairView):
     permission_classes =  [AllowAny]
     serializer_class = LoginSerializer
+    throttle_scope = "auth_login"
 
 
 
@@ -96,6 +100,7 @@ class ResendRegistrationOTPView(generics.GenericAPIView):
 
     permission_classes = [AllowAny]
     serializer_class = ResendRegistrationOTPSerializer
+    throttle_scope = "auth_registration"
 
     def post(self,request):
 
@@ -135,6 +140,7 @@ class LogoutView(generics.GenericAPIView):
 class ForgotPasswordView(generics.GenericAPIView):
     permission_classes = [AllowAny]
     serializer_class = ForgotPasswordSerializer
+    throttle_scope = "auth_password_reset_request"
 
     def post(self,request):
         serializer = self.get_serializer(data=request.data)
@@ -142,17 +148,49 @@ class ForgotPasswordView(generics.GenericAPIView):
         email = serializer.validated_data['email']
         account = User.objects.filter(email__iexact=email).first()
 
-        if account :
-            if account.is_active and account.email_verified:
+        if account and account.is_active and account.email_verified:
+            if can_resend_password_reset_otp(account):
                 issue_password_reset_otp(account)
 
         return Response({"message":"If an account exists, password reset instructions will be sent."},status=status.HTTP_200_OK)
 
 
+class ResendPasswordResetOTPView(generics.GenericAPIView):
+
+    permission_classes = [AllowAny]
+    serializer_class = ForgotPasswordSerializer
+    throttle_scope = "auth_password_reset_request"
+
+    def post(self, request):
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+
+        account = User.objects.filter(
+            email__iexact=email
+        ).first()
+
+        if account and account.is_active and account.email_verified:
+
+            if can_resend_password_reset_otp(account):
+                issue_password_reset_otp(account)
+
+        return Response(
+            {
+                "message": (
+                    "If an eligible account exists, "
+                    "a password reset code will be sent."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
 
 class ResetPasswordView(generics.GenericAPIView):
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordSerializer
+    throttle_scope = "auth_password_reset_confirm"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)

@@ -29,8 +29,17 @@ export default function ForgotPasswordPage()
                     throw new Error(result.email?.[0] || result.detail || result.message || "Unable to process request.");
                 }
 
-                sessionStorage.setItem("passwordResetEmail",email);
-                navigate("/reset-password",{state:{email}});
+                const requestedAt = Date.now();
+
+                sessionStorage.setItem("passwordResetEmail", email);
+                sessionStorage.setItem(
+                    "passwordResetRequestedAt",
+                    String(requestedAt)
+                );
+
+                navigate("/reset-password", {
+                    state: { email },
+                });
 
         }
         catch(error)

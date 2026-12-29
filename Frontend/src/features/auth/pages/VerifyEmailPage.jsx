@@ -17,6 +17,10 @@ export default function VerifyPage() {
     const [resending, setResending] = useState(false);
     const [verified, setVerified] = useState(false);
 
+    const isRegistrationRecovery =
+        location.state?.registrationRecovery === true ||
+        sessionStorage.getItem("registrationRecovery") === "true";
+
     const handleOtpChange = (e) => {
         const value = e.target.value.replace(/\D/g, "").slice(0, 6);
         setOtp(value);
@@ -59,9 +63,11 @@ export default function VerifyPage() {
                 throw new Error(detail);
             }
 
+            sessionStorage.removeItem("registrationRecovery");
             sessionStorage.removeItem("pendingVerificationEmail");
             setVerified(true);
             setMessage(result.detail || "Email verified successfully!");
+
 
         } catch (error) {
             setError(error.message);
@@ -166,8 +172,9 @@ export default function VerifyPage() {
                 </h1>
 
                 <p className="mt-3 text-center text-sm leading-relaxed text-[#A8A498]">
-                    Your account has been created.
-                    Enter the six-digit verification code sent to your email.
+                    {isRegistrationRecovery
+                    ? "We couldn't confirm whether your account was created. Enter the email address you used during registration. You can request a new code if an eligible account exists."
+                    : "Your account has been created. Enter the six-digit verification code sent to your email."}
                 </p>
 
                 <form onSubmit={handleVerify} className="mt-7 space-y-5">

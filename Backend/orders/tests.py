@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.utils import timezone
 from django.urls import reverse
 
 from rest_framework import status
@@ -18,6 +19,7 @@ from django.test import override_settings
 
 from orders.email_service import send_order_status_email
 from wallet.services import refund_wallet_for_order_cancellation
+from orders.serializers import ReturnRequestSerializer
 from django.db import transaction
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
@@ -851,3 +853,251 @@ class OrderCancellationRollbackEmailTests(TransactionTestCase):
 
         # The on_commit callback must never have executed.
         mock_status_email.assert_not_called()
+
+
+class ReturnReasonValidationTests(APITestCase):
+
+    def test_rejects_numeric_only_reason(self):
+        serializer = ReturnRequestSerializer(
+            data={"reason": "123456789"}
+        )
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("reason", serializer.errors)
+
+    def test_rejects_symbols_only_reason(self):
+        serializer = ReturnRequestSerializer(
+            data={"reason": "!!!!!!!!"}
+        )
+        self.assertFalse(serializer.is_valid())
+
+    def test_rejects_too_short_reason(self):
+        serializer = ReturnRequestSerializer(
+            data={"reason": "bad"}
+        )
+        self.assertFalse(serializer.is_valid())
+
+    def test_accepts_valid_text_reason(self):
+        serializer = ReturnRequestSerializer(
+            data={"reason": "Product arrived damaged"}
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+
+class AdminOrderNumberSearchTests(APITestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email="order-search-admin@example.com",
+            password="TestPassword123!",
+            phone="9000000050",
+        )
+        self.customer = User.objects.create_user(
+            email="order-search-customer@example.com",
+            password="TestPassword123!",
+            phone="9000000051",
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.order = Order.objects.create(
+            user=self.customer,
+            payment_method=Order.PaymentMethod.COD,
+            recipient_name="Test Customer",
+            phone="9000000051",
+            address_line1="Test Address",
+            city="Kochi",
+            state="Kerala",
+            postal_code="682001",
+        )
+
+    def assert_search_finds_order(self, search_term):
+        response = self.client.get(
+            reverse("admin-order-list"),
+            {"order_number": search_term},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            str(response.data["results"][0]["order_number"]),
+            str(self.order.order_number),
+        )
+
+    def test_partial_order_number_search(self):
+        self.assert_search_finds_order(str(self.order.order_number)[:8])
+
+    def test_full_hyphenated_order_number_search(self):
+        self.assert_search_finds_order(str(self.order.order_number))
+
+    def test_full_unhyphenated_order_number_search(self):
+        self.assert_search_finds_order(
+            str(self.order.order_number).replace("-", "")
+        )
+
+    def test_separator_only_search_is_rejected(self):
+        response = self.client.get(
+            reverse("admin-order-list"),
+            {"order_number": "---"},
+        )
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class AdminRefundProcessTests(APITestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email="refund-admin@example.com",
+            password="TestPassword123!",
+            phone="9000000060",
+        )
+        self.customer = User.objects.create_user(
+            email="refund-customer@example.com",
+            password="TestPassword123!",
+            phone="9000000061",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+        self.category = Category.objects.create(
+            name="Refund Test Cameras"
+        )
+        self.product = Product.objects.create(
+            category=self.category,
+            name="Refund Test Camera",
+            brand="LensMarket Test",
+            is_published=True,
+        )
+        self.variant = ProductVariant.objects.create(
+            product=self.product,
+            name="Body Only",
+            sku="REFUND-TEST-001",
+            price=Decimal("200.00"),
+            stock=5,
+        )
+        self.wallet = Wallet.objects.create(
+            user=self.customer,
+            balance=Decimal("500.00"),
+        )
+        self.order = Order.objects.create(
+            user=self.customer,
+            status=Order.Status.DELIVERED,
+            payment_method=Order.PaymentMethod.COD,
+            payment_status=Order.PaymentStatus.PAID,
+            recipient_name="Test Customer",
+            phone="9000000061",
+            address_line1="Test Address",
+            city="Kochi",
+            state="Kerala",
+            postal_code="682001",
+            subtotal=Decimal("200.00"),
+            total_amount=Decimal("200.00"),
+        )
+        self.order_item = OrderItem.objects.create(
+            order=self.order,
+            variant=self.variant,
+            product_name=self.product.name,
+            brand=self.product.brand,
+            variant_name=self.variant.name,
+            sku=self.variant.sku,
+            condition="new",
+            unit_price=Decimal("200.00"),
+            quantity=1,
+            status=OrderItem.Status.RETURNED,
+            return_received_at=timezone.now(),
+            return_is_resalable=True,
+            return_inspection_note="Product inspected successfully.",
+        )
+        self.refund_url = reverse(
+            "admin-refund-process",
+            kwargs={"item_id": self.order_item.id},
+        )
+
+    def process_wallet_refund(self):
+        return self.client.post(
+            self.refund_url,
+            {
+                "refund_method": OrderItem.RefundMethod.WALLET,
+                "refund_amount": "200.00",
+                "refund_reference": "",
+            },
+            format="json",
+        )
+
+    def test_wallet_refund_credits_balance_and_creates_transaction(self):
+        response = self.process_wallet_refund()
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+            response.data,
+        )
+
+        self.wallet.refresh_from_db()
+        self.order_item.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal("700.00"))
+
+        transaction_record = WalletTransaction.objects.get(
+            order_item=self.order_item
+        )
+        self.assertEqual(
+            transaction_record.transaction_type,
+            WalletTransaction.TransactionType.CREDIT,
+        )
+        self.assertEqual(
+            transaction_record.purpose,
+            WalletTransaction.Purpose.REFUND,
+        )
+        self.assertEqual(transaction_record.amount, Decimal("200.00"))
+        self.assertEqual(
+            self.order_item.refund_method,
+            OrderItem.RefundMethod.WALLET,
+        )
+        self.assertEqual(
+            self.order_item.refund_amount,
+            Decimal("200.00"),
+        )
+
+    def test_duplicate_wallet_refund_does_not_credit_twice(self):
+        first_response = self.process_wallet_refund()
+        self.assertEqual(
+            first_response.status_code,
+            status.HTTP_200_OK,
+            first_response.data,
+        )
+        self.wallet.refresh_from_db()
+        balance_after_first_refund = self.wallet.balance
+
+        second_response = self.process_wallet_refund()
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(
+            self.wallet.balance,
+            balance_after_first_refund,
+        )
+        self.assertEqual(
+            WalletTransaction.objects.filter(
+                order_item=self.order_item
+            ).count(),
+            1,
+        )
+
+    def test_unpaid_cod_order_cannot_be_refunded(self):
+        self.order.payment_status = Order.PaymentStatus.PENDING
+        self.order.save(update_fields=["payment_status"])
+
+        response = self.process_wallet_refund()
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        self.wallet.refresh_from_db()
+        self.assertEqual(self.wallet.balance, Decimal("500.00"))
+        self.assertFalse(
+            WalletTransaction.objects.filter(
+                order_item=self.order_item
+            ).exists()
+        )
+

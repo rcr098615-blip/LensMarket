@@ -141,14 +141,20 @@ class ResendRegistrationOTPView(generics.GenericAPIView):
         email = validated_data['email']
         user = User.objects.filter(email=email).first()
 
-        if user :
-            if user.email_verified:
-                pass
-            else :
-                if can_resend_registration_otp(user):
+        if user and not user.email_verified:
+            if can_resend_registration_otp(user):
+                try:
                     issue_registration_otp(user)
+                except Exception:
+                    logger.exception(
+                        "Registration OTP resend failed for user ID %s.",
+                        user.pk,
+                    )
 
-        return Response({"detail": "If an eligible account exists, a verification code will be sent."})
+        return Response(
+            {"detail": "If an eligible account exists, a verification code will be sent."},
+            status=status.HTTP_200_OK,
+        )
 
 
 
@@ -180,9 +186,20 @@ class ForgotPasswordView(generics.GenericAPIView):
 
         if account and account.is_active and account.email_verified:
             if can_resend_password_reset_otp(account):
-                issue_password_reset_otp(account)
+                try:
+                    issue_password_reset_otp(account)
+                except Exception:
+                    # Preserve the generic response to avoid revealing whether
+                    # an email address belongs to an eligible account.
+                    logger.exception(
+                        "Password-reset email delivery failed for user ID %s.",
+                        account.pk,
+                    )
 
-        return Response({"message":"If an account exists, password reset instructions will be sent."},status=status.HTTP_200_OK)
+        return Response(
+            {"message": "If an account exists, password reset instructions will be sent."},
+            status=status.HTTP_200_OK,
+        )
 
 
 class ResendPasswordResetOTPView(generics.GenericAPIView):
@@ -203,9 +220,14 @@ class ResendPasswordResetOTPView(generics.GenericAPIView):
         ).first()
 
         if account and account.is_active and account.email_verified:
-
             if can_resend_password_reset_otp(account):
-                issue_password_reset_otp(account)
+                try:
+                    issue_password_reset_otp(account)
+                except Exception:
+                    logger.exception(
+                        "Password-reset OTP resend failed for user ID %s.",
+                        account.pk,
+                    )
 
         return Response(
             {

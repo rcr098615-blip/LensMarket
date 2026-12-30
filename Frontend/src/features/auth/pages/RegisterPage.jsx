@@ -50,6 +50,16 @@ const handleChange = (e) => {
         setLoading(true);
 
         try {
+            const enableVerificationRecovery = () => {
+                setCanTryVerification(true);
+                sessionStorage.setItem(
+                    "pendingVerificationEmail",
+                    data.email.trim()
+                );
+                sessionStorage.removeItem("registrationOtpRequestedAt");
+                sessionStorage.removeItem("registrationOtpRequestedEmail");
+            };
+
             const response = await fetch(apiUrl("/api/auth/register/"), {
                 method: "POST",
                 headers: {
@@ -66,41 +76,26 @@ const handleChange = (e) => {
 
             const result = await response.json().catch(() => null);
 
-if (!response.ok) {
-    const errorMessages =
-        result && typeof result === "object"
-            ? Object.values(result)
-                .flat()
-                .filter((value) => typeof value === "string")
-            : [];
+            if (!response.ok) {
+                if (response.status >= 500) {
+                    enableVerificationRecovery();
+                }
 
-    const fallbackMessage = response.status >= 500
-        ? "The server couldn't confirm your registration. You can try the email verification or recovery page using the address you entered."
-        : "Registration failed. Please check your details and try again.";
+                const message =
+                    result?.detail ||
+                    result?.message ||
+                    (result && typeof result === "object"
+                        ? Object.values(result)
+                            .flat()
+                            .filter((value) => typeof value === "string")
+                            .join(" ")
+                        : "") ||
+                    (response.status >= 500
+                        ? "We couldn't confirm your registration. Continue to verification to recover your account."
+                        : "Registration failed. Please check your details and try again.");
 
-    if (response.status >= 500) {
-    setCanTryVerification(true);
-
-    sessionStorage.setItem(
-        "pendingVerificationEmail",
-        data.email.trim()
-    );
-
-    sessionStorage.setItem(
-        "registrationOtpRequestedAt",
-        String(Date.now())
-    );
-
-    sessionStorage.setItem(
-        "registrationOtpRequestedEmail",
-        data.email.trim().toLowerCase()
-    );
-}
-
-    throw new Error(
-        errorMessages.join(" ") || fallbackMessage
-    );
-}
+                throw new Error(message);
+            }
 sessionStorage.setItem("pendingVerificationEmail", data.email);
 
 sessionStorage.setItem(
@@ -120,7 +115,23 @@ navigate("/verify", {
 });
 
         } catch (error) {
-            setError(error.message);
+            // A network/CORS failure can happen after the server has already
+            // created the pending account. Offer the same recovery path without
+            // assuming an OTP was delivered or starting a client-side cooldown.
+            if (error instanceof TypeError) {
+                setCanTryVerification(true);
+                sessionStorage.setItem(
+                    "pendingVerificationEmail",
+                    data.email.trim()
+                );
+                sessionStorage.removeItem("registrationOtpRequestedAt");
+                sessionStorage.removeItem("registrationOtpRequestedEmail");
+                setError(
+                    "We couldn't confirm the registration response. Your account may have been created; continue to email verification and request a code."
+                );
+            } else {
+                setError(error.message);
+            }
         } finally {
             setLoading(false);
         }

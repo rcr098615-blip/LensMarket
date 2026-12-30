@@ -36,8 +36,8 @@ class RegistrationView(generics.CreateAPIView):
     serializer_class = RegistrationSerializer
     throttle_scope = "auth_registration"
 
-    def perform_create(self,serializer):
-
+    @transaction.atomic
+    def perform_create(self, serializer):
         user = serializer.save()
         issue_registration_otp(user)
 

@@ -17,6 +17,7 @@ from authentication.email_backend import BrevoEmailBackend
 from rest_framework import status
 from rest_framework.test import APITestCase
 from django.core.cache import cache
+from authentication.services import create_otp_record, issue_registration_otp
 
 class PasswordResetCooldownTests(TestCase):
 
@@ -313,3 +314,109 @@ class AuthenticationThrottleTests(APITestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(second.status_code, 200)
         self.assertEqual(third.status_code, 429)
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lensmarket-registration-recovery-tests",
+        }
+    }
+)
+class RegistrationEmailRecoveryTests(APITestCase):
+
+    def setUp(self):
+        self.registration_url = reverse("register")
+        self.resend_url = reverse("resend-otp")
+        self.payload = {
+            "first_name": "Lens",
+            "last_name": "Tester",
+            "email": "registration-recovery@example.com",
+            "phone": "+919876543210",
+            "password": "LensMarket-Strong-Password-2026!",
+        }
+
+    @patch("authentication.views.issue_registration_otp", side_effect=RuntimeError("Brevo unavailable"))
+    def test_email_delivery_failure_keeps_unverified_account(self, mock_issue_otp):
+        response = self.client.post(
+            self.registration_url,
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(
+            response.data["code"],
+            "registration_email_delivery_failed",
+        )
+
+        user = User.objects.get(email=self.payload["email"])
+        self.assertFalse(user.email_verified)
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=user,
+                purpose=AuthOTP.Purpose.REGISTRATION,
+            ).count(),
+            0,
+        )
+        mock_issue_otp.assert_called_once()
+
+    def test_failed_otp_delivery_rolls_back_new_code_and_preserves_previous_code(self):
+        user = User.objects.create_user(
+            email="otp-rollback@example.com",
+            password="LensMarket-Strong-Password-2026!",
+            phone="+919876543211",
+        )
+        previous_code = create_otp_record(
+            user,
+            AuthOTP.Purpose.REGISTRATION,
+        )
+        previous_record = AuthOTP.objects.get(
+            user=user,
+            purpose=AuthOTP.Purpose.REGISTRATION,
+        )
+
+        with patch(
+            "authentication.services.send_otp_email",
+            side_effect=RuntimeError("Brevo unavailable"),
+        ):
+            with self.assertRaises(RuntimeError):
+                issue_registration_otp(user)
+
+        records = AuthOTP.objects.filter(
+            user=user,
+            purpose=AuthOTP.Purpose.REGISTRATION,
+        )
+        self.assertEqual(records.count(), 1)
+        previous_record.refresh_from_db()
+        self.assertFalse(previous_record.is_invalidated)
+        self.assertFalse(previous_record.is_used)
+        self.assertTrue(previous_code)
+
+    @patch("authentication.services.send_otp_email")
+    def test_pending_account_can_request_a_new_code_after_delivery_failure(self, mock_send_email):
+        user = User.objects.create_user(
+            email="pending-recovery@example.com",
+            password="LensMarket-Strong-Password-2026!",
+            phone="+919876543212",
+            email_verified=False,
+        )
+
+        response = self.client.post(
+            self.resend_url,
+            {"email": user.email},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=user,
+                purpose=AuthOTP.Purpose.REGISTRATION,
+                is_used=False,
+                is_invalidated=False,
+            ).count(),
+            1,
+        )
+        mock_send_email.assert_called_once()
+

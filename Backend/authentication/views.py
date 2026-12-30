@@ -144,7 +144,7 @@ class ResendRegistrationOTPView(generics.GenericAPIView):
         if user and not user.email_verified:
             if can_resend_registration_otp(user):
                 try:
-                    issue_registration_otp(user)
+                    issue_registration_otp(user, enforce_cooldown=True)
                 except Exception:
                     logger.exception(
                         "Registration OTP resend failed for user ID %s.",
@@ -296,6 +296,7 @@ class EmailChangeRequestView(generics.GenericAPIView):
 
     permission_classes = [IsAuthenticated]
     serializer_class = EmailChangeRequestSerializer
+    throttle_scope = "auth_email_change_request"
 
     def post(self, request):
 
@@ -322,7 +323,16 @@ class EmailChangeRequestView(generics.GenericAPIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        issue_email_change_otp(user, new_email)
+        if not issue_email_change_otp(user, new_email):
+            return Response(
+                {
+                    "detail": (
+                        "Please wait 60 seconds before requesting "
+                        "another verification code."
+                    )
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         return Response(
             {
@@ -339,6 +349,7 @@ class EmailChangeVerifyView(generics.GenericAPIView):
 
     permission_classes = [IsAuthenticated]
     serializer_class = EmailChangeVerifySerializer
+    throttle_scope = "auth_email_change_verify"
 
     def post(self, request):
 

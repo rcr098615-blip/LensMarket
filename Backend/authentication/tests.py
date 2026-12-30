@@ -184,6 +184,8 @@ class BrevoEmailBackendTests(SimpleTestCase):
         "auth_email_verify": "2/minute",
         "auth_password_reset_request": "2/hour",
         "auth_password_reset_confirm": "2/hour",
+        "auth_email_change_request": "2/minute",
+        "auth_email_change_verify": "2/minute",
     },
 )
 @override_settings(
@@ -322,7 +324,13 @@ class AuthenticationThrottleTests(APITestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(third.status_code, 429)
 
-    def test_email_change_request_throttle(self):
+    @patch("authentication.views.issue_email_change_otp", return_value=True)
+    @patch("authentication.views.can_resend_email_change_otp", return_value=True)
+    def test_email_change_request_throttle(
+        self,
+        mock_can_resend,
+        mock_issue_otp,
+    ):
         user = User.objects.create_user(
             email="email-throttle@example.com",
             password="TestPassword123!",
@@ -335,9 +343,10 @@ class AuthenticationThrottleTests(APITestCase):
             reverse("email-change"),
             {
                 "new_email": "another@example.com",
-                "current_password": "WrongPassword123!",
+                "current_password": "TestPassword123!",
             },
         )
+        self.assertEqual(mock_issue_otp.call_count, 2)
 
     def test_email_change_verification_throttle(self):
         user = User.objects.create_user(
@@ -346,7 +355,10 @@ class AuthenticationThrottleTests(APITestCase):
             phone="9000000032",
             email_verified=True,
         )
-        self.client.force_authenticate(user=user)
+        self.client.force_authenticate(
+            user=user,
+            token={"sid": "throttle-test-session"},
+        )
 
         self.assert_throttled_after_two_requests(
             reverse("verify-email-change"),

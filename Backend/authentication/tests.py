@@ -333,7 +333,7 @@ class RegistrationEmailRecoveryTests(APITestCase):
             "last_name": "Tester",
             "email": "registration-recovery@example.com",
             "phone": "+919876543210",
-            "password": "LensMarket-Strong-Password-2026!",
+            "password": "Qz!4rT9vL2mP7xK8",
         }
 
     @patch("authentication.views.issue_registration_otp", side_effect=RuntimeError("Brevo unavailable"))
@@ -364,7 +364,7 @@ class RegistrationEmailRecoveryTests(APITestCase):
     def test_failed_otp_delivery_rolls_back_new_code_and_preserves_previous_code(self):
         user = User.objects.create_user(
             email="otp-rollback@example.com",
-            password="LensMarket-Strong-Password-2026!",
+            password="Qz!4rT9vL2mP7xK8",
             phone="+919876543211",
         )
         previous_code = create_otp_record(
@@ -397,7 +397,7 @@ class RegistrationEmailRecoveryTests(APITestCase):
     def test_pending_account_can_request_a_new_code_after_delivery_failure(self, mock_send_email):
         user = User.objects.create_user(
             email="pending-recovery@example.com",
-            password="LensMarket-Strong-Password-2026!",
+            password="Qz!4rT9vL2mP7xK8",
             phone="+919876543212",
             email_verified=False,
         )

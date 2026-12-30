@@ -31,6 +31,27 @@ if not SECRET_KEY:
     raise ValueError("DJANGO_SECRET_KEY is missing from environment variables.")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "False").strip().lower() == "true"
+# Cache configuration
+if DEBUG:
+    # Local development cache
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lensmarket-local",
+        }
+    }
+
+else:
+    # Production shared cache using MySQL
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "lensmarket_cache",
+            "OPTIONS": {
+                "MAX_ENTRIES": 10000,
+            },
+        }
+    }
 
 #allowed hosts
 ALLOWED_HOSTS = [
@@ -214,28 +235,38 @@ STORAGES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Email
+
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
-        'OPTIONS': {
-            'host': 'smtp-relay.brevo.com',
-            'port': 587,
-            'username': os.getenv('BREVO_SMTP_LOGIN'),
-            'password': os.getenv('BREVO_SMTP_KEY'),
-            'use_tls': True,
-            'timeout': 20,
+    "default": {
+        "BACKEND": "authentication.email_backend.BrevoEmailBackend",
+        "OPTIONS": {
+            "timeout": 10,
         },
     },
 }
 
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL')
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
-}
 
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+
+    'DEFAULT_THROTTLE_RATES': {
+        'auth_registration': '10/hour',
+        'auth_login': '10/minute',
+        'auth_email_verify': '10/minute',
+        'auth_password_reset_request': '5/hour',
+        'auth_password_reset_confirm': '10/hour',
+    },
+}
 
 
 

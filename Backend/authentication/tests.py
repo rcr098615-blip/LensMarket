@@ -1,3 +1,315 @@
-from django.test import TestCase
+from datetime import timedelta
 
-# Create your tests here.
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from authentication.models import AuthOTP
+import json
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
+
+from django.core.mail import EmailMessage
+from django.test import SimpleTestCase, override_settings
+
+from authentication.email_backend import BrevoEmailBackend
+from rest_framework import status
+from rest_framework.test import APITestCase
+from django.core.cache import cache
+
+class PasswordResetCooldownTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="reset-test@example.com",
+            password="TestPassword123!",
+            phone="9000000010",
+            email_verified=True,
+        )
+
+        self.forgot_url = reverse("forgot-password")
+        self.resend_url = reverse("resend-password-reset-otp")
+
+        self.payload = {
+            "email": self.user.email,
+        }
+
+    @patch("authentication.services.send_password_reset_email")
+    def test_password_reset_respects_cooldown(self, mock_email):
+
+        # First request should create an OTP.
+        first_response = self.client.post(
+            self.forgot_url,
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(first_response.status_code, 200)
+
+        otp_records = AuthOTP.objects.filter(
+            user=self.user,
+            purpose=AuthOTP.Purpose.PASSWORD_RESET,
+        )
+
+        self.assertEqual(otp_records.count(), 1)
+        mock_email.assert_called_once()
+
+        # Immediate resend should not create another OTP.
+        second_response = self.client.post(
+            self.resend_url,
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(second_response.status_code, 200)
+        self.assertEqual(otp_records.count(), 1)
+        self.assertEqual(mock_email.call_count, 1)
+
+        # Simulate the cooldown having elapsed.
+        first_otp = otp_records.first()
+
+        AuthOTP.objects.filter(pk=first_otp.pk).update(
+            created_at=timezone.now() - timedelta(seconds=61)
+        )
+
+        # Resending should now create a new OTP.
+        third_response = self.client.post(
+            self.resend_url,
+            self.payload,
+            format="json",
+        )
+
+        self.assertEqual(third_response.status_code, 200)
+        self.assertEqual(otp_records.count(), 2)
+        self.assertEqual(mock_email.call_count, 2)
+
+        first_otp.refresh_from_db()
+
+        self.assertTrue(first_otp.is_invalidated)
+
+
+
+@override_settings(
+    BREVO_API_KEY="test-api-key",
+    DEFAULT_FROM_EMAIL="LensMarket <noreply@example.com>",
+    )
+class BrevoEmailBackendTests(SimpleTestCase):
+
+    def create_message(self):
+        connection = BrevoEmailBackend(timeout=1)
+
+        return EmailMessage(
+            subject="LensMarket Test",
+            body="Testing Brevo HTTPS integration.",
+            from_email=None,
+            to=["customer@example.com"],
+            connection=connection,
+        )
+
+    @patch("authentication.email_backend.urlopen")
+    def test_successful_email_delivery(self, mock_urlopen):
+
+        mock_response = MagicMock()
+        mock_response.status = 201
+
+        mock_urlopen.return_value.__enter__.return_value = mock_response
+
+        message = self.create_message()
+
+        sent_count = message.send()
+
+        self.assertEqual(sent_count, 1)
+
+        request = mock_urlopen.call_args.args[0]
+
+        payload = json.loads(request.data.decode("utf-8"))
+
+        self.assertEqual(payload["subject"], "LensMarket Test")
+        self.assertEqual(
+            payload["textContent"],
+            "Testing Brevo HTTPS integration."
+        )
+
+    @patch("authentication.email_backend.urlopen")
+    def test_brevo_http_error_is_handled(self, mock_urlopen):
+
+        mock_urlopen.side_effect = HTTPError(
+            url=BrevoEmailBackend.API_URL,
+            code=401,
+            msg="Unauthorized",
+            hdrs=None,
+            fp=None,
+        )
+
+        message = self.create_message()
+
+        with self.assertRaises(RuntimeError):
+            message.send()
+
+    @patch("authentication.email_backend.urlopen")
+    def test_network_error_is_handled(self, mock_urlopen):
+
+        mock_urlopen.side_effect = URLError("Connection unavailable")
+
+        message = self.create_message()
+
+        with self.assertRaises(RuntimeError):
+            message.send()
+
+    @override_settings(BREVO_API_KEY="")
+    @patch("authentication.email_backend.urlopen")
+    def test_missing_api_key_prevents_email_request(self, mock_urlopen):
+
+        message = self.create_message()
+
+        with self.assertRaises(RuntimeError):
+            message.send()
+
+        mock_urlopen.assert_not_called()
+
+@patch.dict(
+    "rest_framework.throttling.ScopedRateThrottle.THROTTLE_RATES",
+    {
+        "auth_registration": "2/hour",
+        "auth_login": "2/minute",
+        "auth_email_verify": "2/minute",
+        "auth_password_reset_request": "2/hour",
+        "auth_password_reset_confirm": "2/hour",
+    },
+)
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lensmarket-throttle-tests",
+        }
+    }
+)
+class AuthenticationThrottleTests(APITestCase):
+
+    def setUp(self):
+        cache.clear()
+
+    def assert_throttled_after_two_requests(self, url, payload):
+
+        first = self.client.post(
+            url, payload, format="json"
+        )
+
+        second = self.client.post(
+            url, payload, format="json"
+        )
+
+        third = self.client.post(
+            url, payload, format="json"
+        )
+
+        self.assertNotEqual(
+            first.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+        self.assertNotEqual(
+            second.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+        self.assertEqual(
+            third.status_code,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    def test_registration_throttle(self):
+
+        self.assert_throttled_after_two_requests(
+            reverse("register"),
+            {},
+        )
+
+    def test_login_throttle(self):
+
+        self.assert_throttled_after_two_requests(
+            reverse("login"),
+            {
+                "email": "unknown@example.com",
+                "password": "WrongPassword123!",
+            },
+        )
+
+    def test_email_verification_throttle(self):
+
+        self.assert_throttled_after_two_requests(
+            reverse("verify-email"),
+            {
+                "email": "unknown@example.com",
+                "otp_code": "123456",
+            },
+        )
+
+    def test_password_reset_request_throttle(self):
+
+        self.assert_throttled_after_two_requests(
+            reverse("forgot-password"),
+            {"email": "unknown@example.com"},
+        )
+
+    def test_password_reset_confirmation_throttle(self):
+
+        self.assert_throttled_after_two_requests(
+            reverse("reset-password"),
+            {
+                "email": "unknown@example.com",
+                "otp_code": "123456",
+                "new_password": "LensMarket-Test-Password-2026!",
+                "confirm_password": "LensMarket-Test-Password-2026!",
+            },
+        )
+
+    def test_registration_and_resend_share_throttle_scope(self):
+
+        first = self.client.post(
+        reverse("register"),
+        {},
+        format="json",
+        )
+
+        second = self.client.post(
+        reverse("resend-otp"),
+        {"email": "unknown@example.com"},
+        format="json",
+        )
+
+        third = self.client.post(
+        reverse("register"),
+        {},
+        format="json",
+        )
+
+        self.assertEqual(first.status_code, 400)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(third.status_code, 429)
+
+    def test_password_reset_endpoints_share_throttle_scope(self):
+
+        first = self.client.post(
+            reverse("forgot-password"),
+            {"email": "unknown@example.com"},
+            format="json",
+        )
+
+        second = self.client.post(
+            reverse("resend-password-reset-otp"),
+            {"email": "unknown@example.com"},
+            format="json",
+        )
+
+        third = self.client.post(
+            reverse("forgot-password"),
+            {"email": "unknown@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(third.status_code, 429)

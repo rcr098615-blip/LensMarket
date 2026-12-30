@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { apiUrl } from "../../../config/api";
 
@@ -17,8 +17,53 @@ export default function ResetPasswordPage() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
-const [showNewPassword, setShowNewPassword] = useState(false);
-const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+    const [resending, setResending] = useState(false);
+    const [message, setMessage] = useState("");
+
+    const [resendSeconds, setResendSeconds] = useState(() => {
+        const requestedAt = Number(
+        sessionStorage.getItem("passwordResetRequestedAt")
+        );
+
+        if (!requestedAt) return 0;
+
+        return Math.max(
+            0,
+            Math.ceil((requestedAt + 60000 - Date.now()) / 1000)
+        );
+        });
+
+    useEffect(() => {
+    const updateCountdown = () => {
+        const requestedAt = Number(
+            sessionStorage.getItem("passwordResetRequestedAt")
+        );
+
+        if (!requestedAt) {
+            setResendSeconds(0);
+            return;
+        }
+
+        const remaining = Math.max(
+            0,
+            Math.ceil((requestedAt + 60000 - Date.now()) / 1000)
+        );
+
+        setResendSeconds(remaining);
+        };
+
+        updateCountdown();
+
+        const intervalId = window.setInterval(
+            updateCountdown,
+            1000
+        );
+
+        return () => window.clearInterval(intervalId);
+    }, []);
 
 
 
@@ -32,6 +77,67 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
                 ? value.replace(/\D/g, "").slice(0, 6)
                 : value
         }));
+    };
+
+    const handleResend = async () => {
+        setError("");
+        setMessage("");
+
+        if (!data.email.trim()) {
+            setError("Please enter your email address.");
+            return;
+        }
+
+        if (resendSeconds > 0 || resending) {
+            return;
+        }
+
+        setResending(true);
+
+        try {
+            const response = await fetch(
+                apiUrl("/api/auth/resend-password-reset-otp/"),
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        email: data.email.trim(),
+                    }),
+                }
+            );
+
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(
+                    result.detail ||
+                    result.message ||
+                    result.email?.[0] ||
+                    "Unable to resend the reset code."
+                );
+            }
+
+            const requestedAt = Date.now();
+
+            sessionStorage.setItem(
+                "passwordResetRequestedAt",
+                String(requestedAt)
+            );
+
+            setResendSeconds(60);
+
+            setMessage(
+                result.message ||
+                "If an eligible account exists and the cooldown has elapsed, a new code will be sent."
+            );
+
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setResending(false);
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -69,6 +175,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
             }
 
             sessionStorage.removeItem("passwordResetEmail");
+            sessionStorage.removeItem("passwordResetRequestedAt");
             setSuccess(true);
 
         } catch (error) {
@@ -225,6 +332,38 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
                     </button>
 
                 </form>
+
+
+                <div className="mt-6 text-center">
+
+    <p className="text-sm text-[#A8A498]">
+        Didn't receive your code?
+    </p>
+
+    <button
+        type="button"
+        onClick={handleResend}
+        disabled={
+            loading ||
+            resending ||
+            resendSeconds > 0
+        }
+        className="mt-2 text-sm font-semibold text-[#82b6fd] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+    >
+        {resending
+            ? "Sending..."
+            : resendSeconds > 0
+                ? `Resend available in ${resendSeconds}s`
+                : "Resend OTP"}
+    </button>
+
+    {message && (
+        <p role="status" className="mt-3 text-xs text-[#82b6fd]">
+            {message}
+        </p>
+    )}
+
+</div>
 
                 <div className="mt-6 text-center">
                     <Link to="/login" className="text-sm text-[#82b6fd]">

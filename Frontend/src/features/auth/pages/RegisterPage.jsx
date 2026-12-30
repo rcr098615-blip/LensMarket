@@ -17,7 +17,8 @@ export default function RegisterPage() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
-const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [canTryVerification, setCanTryVerification] = useState(false);
 
 const handleChange = (e) => {
     const { name, value } = e.target;
@@ -35,6 +36,7 @@ const handleChange = (e) => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
+        setCanTryVerification(false);
 
         if (data.password !== data.confirm_password) {
             setError("Passwords do not match.");
@@ -62,16 +64,55 @@ const handleChange = (e) => {
                 })
             });
 
-            const result = await response.json();
+            const result = await response.json().catch(() => null);
 
-            if (!response.ok) {
-                const message = Object.values(result)
-                    .flat()
-                    .join(" ");
+if (!response.ok) {
+    const errorMessages =
+        result && typeof result === "object"
+            ? Object.values(result)
+                .flat()
+                .filter((value) => typeof value === "string")
+            : [];
 
-                throw new Error(message || "Registration failed.");
-            }
+    const fallbackMessage = response.status >= 500
+        ? "The server couldn't confirm your registration. You can try the email verification or recovery page using the address you entered."
+        : "Registration failed. Please check your details and try again.";
+
+    if (response.status >= 500) {
+    setCanTryVerification(true);
+
+    sessionStorage.setItem(
+        "pendingVerificationEmail",
+        data.email.trim()
+    );
+
+    sessionStorage.setItem(
+        "registrationOtpRequestedAt",
+        String(Date.now())
+    );
+
+    sessionStorage.setItem(
+        "registrationOtpRequestedEmail",
+        data.email.trim().toLowerCase()
+    );
+}
+
+    throw new Error(
+        errorMessages.join(" ") || fallbackMessage
+    );
+}
 sessionStorage.setItem("pendingVerificationEmail", data.email);
+
+sessionStorage.setItem(
+    "registrationOtpRequestedAt",
+    String(Date.now())
+);
+sessionStorage.setItem(
+    "registrationOtpRequestedEmail",
+    data.email.trim().toLowerCase()
+);
+
+sessionStorage.removeItem("registrationRecovery");
 
 navigate("/verify", {
     state: { email: data.email },
@@ -225,18 +266,41 @@ navigate("/verify", {
 </div>
 
                     {error && (
-                        <p role="alert" className="text-sm text-red-400">
-                            {error}
-                        </p>
-                    )}
+    <p role="alert" className="text-sm text-red-400">
+        {error}
+    </p>
+)}
 
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full rounded-lg bg-[#3B72B5] p-3 font-semibold hover:bg-[#4a82c6] disabled:opacity-60"
-                    >
-                        {loading ? "Creating Account..." : "Create Account"}
-                    </button>
+{canTryVerification && (
+    <button
+        type="button"
+        onClick={() => {
+    const email = data.email.trim();
+
+    sessionStorage.setItem("pendingVerificationEmail", email);
+    sessionStorage.setItem("registrationRecovery", "true");
+
+    navigate("/verify", {
+        state: {
+            email,
+            registrationRecovery: true,
+        },
+        replace: true,
+    });
+}}
+        className="w-full rounded-lg border border-[#82b6fd]/30 p-3 text-sm font-semibold text-[#82b6fd] hover:bg-[#82b6fd]/10"
+    >
+        Continue to Email Verification
+    </button>
+)}
+
+<button
+    type="submit"
+    disabled={loading}
+    className="w-full rounded-lg bg-[#3B72B5] p-3 font-semibold hover:bg-[#4a82c6] disabled:opacity-60"
+>
+    {loading ? "Creating Account..." : "Create Account"}
+</button>
 
                 </form>
 

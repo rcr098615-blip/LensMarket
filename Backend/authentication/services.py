@@ -120,6 +120,7 @@ def verify_otp_code(user, purpose, submitted_code, target_email=None):
     return True
 
 
+@transaction.atomic
 def issue_registration_otp(user):
     new_otp = create_otp_record(user,AuthOTP.Purpose.REGISTRATION)
     send_otp_email(user.email,new_otp)
@@ -194,6 +195,7 @@ def send_password_reset_email(recipient_email,otp_code):
         )
 
 
+@transaction.atomic
 def issue_password_reset_otp(user):
     otp_purpose = AuthOTP.Purpose.PASSWORD_RESET
     otp_code = create_otp_record(user,otp_purpose)
@@ -230,6 +232,7 @@ def send_email_change_otp(recipient_email, otp_code):
     )
 
 
+@transaction.atomic
 def issue_email_change_otp(user, target_email):
 
     otp_code = create_otp_record(

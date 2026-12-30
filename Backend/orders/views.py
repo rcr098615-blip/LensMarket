@@ -1,5 +1,6 @@
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import CharField, Prefetch, Value
+from django.db.models.functions import Cast, Replace
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -532,9 +533,25 @@ class AdminOrderListView(generics.ListAPIView):
 
         order_number = self.request.query_params.get("order_number")
 
-        if order_number:
-            queryset = queryset.filter(
-                order_number=order_number
+        if order_number is not None:
+            search_term = order_number.strip().replace("-", "")
+
+            if not search_term:
+                raise ValidationError({
+                    "order_number": "Enter an order number to search."
+                })
+
+            queryset = queryset.annotate(
+                order_number_text=Replace(
+                    Cast(
+                        "order_number",
+                        output_field=CharField(),
+                    ),
+                    Value("-"),
+                    Value(""),
+                )
+            ).filter(
+                order_number_text__icontains=search_term
             )
 
         return queryset

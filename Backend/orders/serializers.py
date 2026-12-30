@@ -367,9 +367,17 @@ class AdminOrderStatusSerializer(serializers.Serializer):
 class ReturnRequestSerializer(serializers.Serializer):
 
     reason = serializers.CharField(
+        min_length=5,
         max_length=1000,
-        trim_whitespace=True
+        trim_whitespace=True,
     )
+
+    def validate_reason(self, value):
+        if not any(character.isalpha() for character in value):
+            raise serializers.ValidationError(
+                "Please provide a valid return reason using text."
+            )
+        return value
 
 
 class AdminReturnReviewSerializer(serializers.Serializer):

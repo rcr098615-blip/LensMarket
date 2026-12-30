@@ -1,7 +1,30 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { apiUrl } from "../../../config/api";
+
+
+function getRegistrationResendSeconds(email) {
+    const requestedAt = Number(
+        sessionStorage.getItem("registrationOtpRequestedAt")
+    );
+
+    const requestedEmail = sessionStorage.getItem(
+        "registrationOtpRequestedEmail"
+    );
+
+    if (
+        !requestedAt ||
+        requestedEmail !== email.trim().toLowerCase()
+    ) {
+        return 0;
+    }
+
+    return Math.max(
+        0,
+        Math.ceil((requestedAt + 60000 - Date.now()) / 1000)
+    );
+}
 
 
 export default function VerifyPage() {
@@ -17,10 +40,37 @@ export default function VerifyPage() {
     const [resending, setResending] = useState(false);
     const [verified, setVerified] = useState(false);
 
+    const [resendSeconds, setResendSeconds] = useState(() =>
+        getRegistrationResendSeconds(
+            location.state?.email ||
+            sessionStorage.getItem("pendingVerificationEmail") ||
+            ""
+        )
+    );
+
+    const isRegistrationRecovery =
+        location.state?.registrationRecovery === true ||
+        sessionStorage.getItem("registrationRecovery") === "true";
+
     const handleOtpChange = (e) => {
         const value = e.target.value.replace(/\D/g, "").slice(0, 6);
         setOtp(value);
     };
+
+    useEffect(() => {
+    const updateCountdown = () => {
+        setResendSeconds(getRegistrationResendSeconds(email));
+    };
+
+    updateCountdown();
+
+    const intervalId = window.setInterval(
+        updateCountdown,
+        1000
+    );
+
+    return () => window.clearInterval(intervalId);
+}, [email]);
 
     const handleVerify = async (e) => {
         e.preventDefault();
@@ -59,9 +109,13 @@ export default function VerifyPage() {
                 throw new Error(detail);
             }
 
+            sessionStorage.removeItem("registrationRecovery");
             sessionStorage.removeItem("pendingVerificationEmail");
+            sessionStorage.removeItem("registrationOtpRequestedAt");
+            sessionStorage.removeItem("registrationOtpRequestedEmail");
             setVerified(true);
             setMessage(result.detail || "Email verified successfully!");
+
 
         } catch (error) {
             setError(error.message);
@@ -79,6 +133,9 @@ export default function VerifyPage() {
             return;
         }
 
+        if (resendSeconds > 0 || resending || verifying) {
+            return;
+        }
         setResending(true);
 
         try {
@@ -99,6 +156,20 @@ export default function VerifyPage() {
                     result.detail || result.email?.[0] || "Unable to resend OTP."
                 );
             }
+
+            const requestedAt = Date.now();
+
+sessionStorage.setItem(
+    "registrationOtpRequestedAt",
+    String(requestedAt)
+);
+
+sessionStorage.setItem(
+    "registrationOtpRequestedEmail",
+    email.trim().toLowerCase()
+);
+
+setResendSeconds(60);
 
             setMessage(
                 result.detail || "If your account is eligible, a new OTP will be sent."
@@ -166,8 +237,9 @@ export default function VerifyPage() {
                 </h1>
 
                 <p className="mt-3 text-center text-sm leading-relaxed text-[#A8A498]">
-                    Your account has been created.
-                    Enter the six-digit verification code sent to your email.
+                    {isRegistrationRecovery
+                    ? "We couldn't confirm whether your account was created. Enter the email address you used during registration. You can request a new code if an eligible account exists."
+                    : "Your account has been created. Enter the six-digit verification code sent to your email."}
                 </p>
 
                 <form onSubmit={handleVerify} className="mt-7 space-y-5">
@@ -224,12 +296,16 @@ export default function VerifyPage() {
                     )}
 
                     <button
-                        type="submit"
-                        disabled={verifying || resending || otp.length !== 6}
-                        className="w-full rounded-lg bg-[#3B72B5] py-3.5 text-sm font-semibold text-white transition hover:bg-[#4a82c6] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {verifying ? "Verifying..." : "Verify Email"}
-                    </button>
+    type="submit"
+    disabled={
+        verifying ||
+        resending ||
+        otp.length !== 6
+    }
+    className="w-full rounded-lg bg-[#3B72B5] py-3.5 text-sm font-semibold text-white transition hover:bg-[#4a82c6] disabled:cursor-not-allowed disabled:opacity-50"
+>
+    {verifying ? "Verifying..." : "Verify Email"}
+</button>
 
                 </form>
 
@@ -239,13 +315,21 @@ export default function VerifyPage() {
                     </p>
 
                     <button
-                        type="button"
-                        onClick={handleResend}
-                        disabled={resending || verifying}
-                        className="mt-2 text-sm font-semibold text-[#82b6fd] hover:text-white disabled:opacity-50"
-                    >
-                        {resending ? "Sending..." : "Resend OTP"}
-                    </button>
+    type="button"
+    onClick={handleResend}
+    disabled={
+        resending ||
+        verifying ||
+        resendSeconds > 0
+    }
+    className="mt-2 text-sm font-semibold text-[#82b6fd] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+>
+    {resending
+        ? "Sending..."
+        : resendSeconds > 0
+            ? `Resend available in ${resendSeconds}s`
+            : "Resend OTP"}
+</button>
                 </div>
 
                 <div className="mt-7 border-t border-white/10 pt-5 text-center">

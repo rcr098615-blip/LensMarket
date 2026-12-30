@@ -48,12 +48,16 @@ def send_otp_email(recipient_email,otp_code):
         LensMarket Team
 
 """)
-    send_mail(
+    sent_count = send_mail(
         subject="Your LensMarket Verification Code",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[recipient_email],
-        )
+        fail_silently=False,
+    )
+
+    if sent_count != 1:
+        raise RuntimeError("Registration verification email was not accepted.")
 
 def create_otp_record(user, purpose, target_email=""):
 
@@ -186,13 +190,16 @@ def send_password_reset_email(recipient_email,otp_code):
         LensMarket Team
 
 """)
-    send_mail(
-        subject = "Reset Your LensMarket Password.",
-        message = message,
-        from_email = settings.DEFAULT_FROM_EMAIL,
-        recipient_list = [recipient_email]
+    sent_count = send_mail(
+        subject="Reset Your LensMarket Password.",
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient_email],
+        fail_silently=False,
+    )
 
-        )
+    if sent_count != 1:
+        raise RuntimeError("Password-reset email was not accepted.")
 
 
 @transaction.atomic
@@ -224,12 +231,16 @@ def send_email_change_otp(recipient_email, otp_code):
         LensMarket Team
     """)
 
-    send_mail(
+    sent_count = send_mail(
         subject="Verify Your New LensMarket Email Address",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[recipient_email],
+        fail_silently=False,
     )
+
+    if sent_count != 1:
+        raise RuntimeError("Email-change verification email was not accepted.")
 
 
 @transaction.atomic

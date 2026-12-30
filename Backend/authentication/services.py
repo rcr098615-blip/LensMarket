@@ -8,7 +8,7 @@ from django.conf import settings
 import textwrap
 import jwt
 from django.db import transaction
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework_simplejwt.token_blacklist.models import (OutstandingToken,BlacklistedToken,)
 import logging
 
@@ -18,6 +18,12 @@ import logging
 MAX_OTP_ATTEMPTS = 5
 OTP_RESEND_COOLDOWN_SECONDS =60
 logger = logging.getLogger(__name__)
+
+
+class OTPEmailDeliveryError(APIException):
+    status_code = 503
+    default_detail = "We couldn't send your verification email. Please try again."
+    default_code = "otp_email_delivery_failed"
 
 def generate_otp_code():
 
@@ -30,12 +36,12 @@ def hash_otp_code(otp_code):
    return make_password(otp_code)
 
 
-def send_otp_email(recipient_email,otp_code):
+def send_otp_email(recipient_email, otp_code):
     message = textwrap.dedent(f"""
         Hello!
 
         Thank you for registering with LensMarket.
-        Your verification code is :
+        Your verification code is:
 
         {otp_code}
 
@@ -44,11 +50,9 @@ def send_otp_email(recipient_email,otp_code):
         If you didn't request this code, you can ignore this email.
 
         Regards,
-
         LensMarket Team
-
-""")
-    sent_count = send_mail(
+    """)
+    return send_mail(
         subject="Your LensMarket Verification Code",
         message=message,
         from_email=settings.DEFAULT_FROM_EMAIL,
@@ -56,11 +60,62 @@ def send_otp_email(recipient_email,otp_code):
         fail_silently=False,
     )
 
-    if sent_count != 1:
-        raise RuntimeError("Registration verification email was not accepted.")
+
+def send_password_reset_email(recipient_email, otp_code):
+    message = textwrap.dedent(f"""
+        Hello!
+
+        Your verification code is:
+
+        {otp_code}
+
+        This code expires in 5 minutes.
+        Please do not share this code with anyone.
+        If you didn't request this code, you can ignore this email.
+
+        Regards,
+        LensMarket Team
+    """)
+    return send_mail(
+        subject="Reset Your LensMarket Password",
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient_email],
+        fail_silently=False,
+    )
+
+
+def send_email_change_otp(recipient_email, otp_code):
+    message = textwrap.dedent(f"""
+        Hello!
+
+        Someone requested to change the primary email
+        address associated with a LensMarket account.
+
+        Your verification code is:
+
+        {otp_code}
+
+        This code expires in 5 minutes.
+
+        If you did not request this change, you can ignore
+        this email. Your existing email address remains unchanged.
+
+        Please do not share this code with anyone.
+
+        Regards,
+        LensMarket Team
+    """)
+    return send_mail(
+        subject="Verify Your New LensMarket Email Address",
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient_email],
+        fail_silently=False,
+    )
+
 
 def create_otp_record(user, purpose, target_email=""):
-
     otp_code = generate_otp_code()
     code_hash = hash_otp_code(otp_code)
     expires_at = timezone.now() + timedelta(minutes=5)
@@ -82,10 +137,119 @@ def create_otp_record(user, purpose, target_email=""):
 
     return otp_code
 
-def verify_otp_code(user, purpose, submitted_code, target_email=None):
 
-    otp_records = AuthOTP.objects.filter(
+def deliver_otp_email(user, purpose, recipient_email, otp_code, sender):
+    try:
+        sent_count = sender(recipient_email, otp_code)
+        if sent_count != 1:
+            raise RuntimeError("Email backend did not accept exactly one message.")
+    except Exception as error:
+        logger.exception(
+            "OTP email delivery failed for user ID %s (purpose %s).",
+            user.pk,
+            purpose,
+        )
+        raise OTPEmailDeliveryError() from error
+
+
+def _can_resend_otp(user, purpose):
+    latest_otp = AuthOTP.objects.filter(
         user=user,
+        purpose=purpose,
+    ).order_by("-created_at", "-pk").first()
+
+    if latest_otp is None:
+        return True
+
+    cooldown_ends_at = (
+        latest_otp.created_at +
+        timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
+    )
+    return timezone.now() >= cooldown_ends_at
+
+
+def can_resend_registration_otp(user):
+    return _can_resend_otp(user, AuthOTP.Purpose.REGISTRATION)
+
+
+def can_resend_password_reset_otp(user):
+    return _can_resend_otp(user, AuthOTP.Purpose.PASSWORD_RESET)
+
+
+def can_resend_email_change_otp(user):
+    return _can_resend_otp(user, AuthOTP.Purpose.EMAIL_CHANGE)
+
+
+@transaction.atomic
+def issue_registration_otp(user, *, enforce_cooldown=False):
+    locked_user = type(user).objects.select_for_update().get(pk=user.pk)
+
+    if enforce_cooldown and not can_resend_registration_otp(locked_user):
+        return False
+
+    otp_code = create_otp_record(
+        locked_user,
+        AuthOTP.Purpose.REGISTRATION,
+    )
+    deliver_otp_email(
+        locked_user,
+        AuthOTP.Purpose.REGISTRATION,
+        locked_user.email,
+        otp_code,
+        send_otp_email,
+    )
+    return True
+
+
+@transaction.atomic
+def issue_password_reset_otp(user):
+    locked_user = type(user).objects.select_for_update().get(pk=user.pk)
+
+    if not can_resend_password_reset_otp(locked_user):
+        return False
+
+    otp_code = create_otp_record(
+        locked_user,
+        AuthOTP.Purpose.PASSWORD_RESET,
+    )
+    deliver_otp_email(
+        locked_user,
+        AuthOTP.Purpose.PASSWORD_RESET,
+        locked_user.email,
+        otp_code,
+        send_password_reset_email,
+    )
+    return True
+
+
+@transaction.atomic
+def issue_email_change_otp(user, target_email):
+    locked_user = type(user).objects.select_for_update().get(pk=user.pk)
+
+    if not can_resend_email_change_otp(locked_user):
+        return False
+
+    otp_code = create_otp_record(
+        locked_user,
+        AuthOTP.Purpose.EMAIL_CHANGE,
+        target_email=target_email,
+    )
+    deliver_otp_email(
+        locked_user,
+        AuthOTP.Purpose.EMAIL_CHANGE,
+        target_email,
+        otp_code,
+        send_email_change_otp,
+    )
+    return True
+
+
+@transaction.atomic
+def verify_otp_code(user, purpose, submitted_code, target_email=None):
+    locked_user = type(user).objects.select_for_update().get(pk=user.pk)
+
+    otp_records = AuthOTP.objects.select_for_update().filter(
+        user=locked_user,
         purpose=purpose,
         is_used=False,
         is_invalidated=False,
@@ -96,7 +260,7 @@ def verify_otp_code(user, purpose, submitted_code, target_email=None):
             target_email__iexact=target_email
         )
 
-    record = otp_records.order_by("-created_at").first()
+    record = otp_records.order_by("-created_at", "-pk").first()
 
     if record is None:
         return False
@@ -111,148 +275,14 @@ def verify_otp_code(user, purpose, submitted_code, target_email=None):
 
     if not check_password(submitted_code, record.code_hash):
         record.attempts += 1
-
         if record.attempts >= MAX_OTP_ATTEMPTS:
             record.is_invalidated = True
-
         record.save(update_fields=["attempts", "is_invalidated"])
         return False
 
     record.is_used = True
     record.save(update_fields=["is_used"])
-
     return True
-
-
-@transaction.atomic
-def issue_registration_otp(user):
-    new_otp = create_otp_record(user,AuthOTP.Purpose.REGISTRATION)
-    send_otp_email(user.email,new_otp)
-
-
-
-def can_resend_registration_otp(user):
-
-    latest_otp = AuthOTP.objects.filter(user=user,purpose=AuthOTP.Purpose.REGISTRATION).order_by("-created_at").first()
-    if not latest_otp :
-        return True
-    if timezone.now() < latest_otp.created_at + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS) :
-        return False
-    else:
-        return True
-
-def can_resend_password_reset_otp(user):
-
-    latest_otp = AuthOTP.objects.filter(
-        user=user,
-        purpose=AuthOTP.Purpose.PASSWORD_RESET,
-    ).order_by("-created_at").first()
-
-    if not latest_otp:
-        return True
-
-    return timezone.now() >= (
-        latest_otp.created_at +
-        timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
-    )
-
-def can_resend_email_change_otp(user):
-
-    latest_otp = AuthOTP.objects.filter(
-        user=user,
-        purpose=AuthOTP.Purpose.EMAIL_CHANGE,
-    ).order_by("-created_at").first()
-
-    if not latest_otp:
-        return True
-
-    return timezone.now() >= (
-        latest_otp.created_at +
-        timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
-    )
-
-
-def send_password_reset_email(recipient_email,otp_code):
-
-    message = textwrap.dedent(f"""
-        Hello !
-
-        Your verification code is :
-
-        {otp_code}
-
-        This code expires in 5 minutes.
-        Please do not share this code with anyone.
-        If you didn't request this code, you can ignore this email.
-
-        Regards,
-
-        LensMarket Team
-
-""")
-    sent_count = send_mail(
-        subject="Reset Your LensMarket Password.",
-        message=message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[recipient_email],
-        fail_silently=False,
-    )
-
-    if sent_count != 1:
-        raise RuntimeError("Password-reset email was not accepted.")
-
-
-@transaction.atomic
-def issue_password_reset_otp(user):
-    otp_purpose = AuthOTP.Purpose.PASSWORD_RESET
-    otp_code = create_otp_record(user,otp_purpose)
-    send_password_reset_email(user.email,otp_code)
-
-def send_email_change_otp(recipient_email, otp_code):
-
-    message = textwrap.dedent(f"""
-        Hello!
-
-        Someone requested to change the primary email
-        address associated with a LensMarket account.
-
-        Your verification code is:
-
-        {otp_code}
-
-        This code expires in 5 minutes.
-
-        If you did not request this change, you can ignore
-        this email. Your existing email address remains unchanged.
-
-        Please do not share this code with anyone.
-
-        Regards,
-        LensMarket Team
-    """)
-
-    sent_count = send_mail(
-        subject="Verify Your New LensMarket Email Address",
-        message=message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[recipient_email],
-        fail_silently=False,
-    )
-
-    if sent_count != 1:
-        raise RuntimeError("Email-change verification email was not accepted.")
-
-
-@transaction.atomic
-def issue_email_change_otp(user, target_email):
-
-    otp_code = create_otp_record(
-        user,
-        AuthOTP.Purpose.EMAIL_CHANGE,
-        target_email=target_email,
-    )
-
-    send_email_change_otp(target_email, otp_code)
 
 
 def revoke_other_sessions(user, current_session_id):

@@ -269,6 +269,8 @@ REST_FRAMEWORK = {
         'auth_email_verify': '10/minute',
         'auth_password_reset_request': '5/hour',
         'auth_password_reset_confirm': '10/hour',
+        'auth_email_change_request': '5/hour',
+        'auth_email_change_verify': '10/hour',
     },
 }
 

@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import generics
 from rest_framework.permissions import (AllowAny,IsAuthenticated)
 from .serializers import (
@@ -31,15 +33,43 @@ from authentication.models import AuthOTP
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django.db import transaction,IntegrityError
 
+logger = logging.getLogger(__name__)
+
 class RegistrationView(generics.CreateAPIView):
     permission_classes = [AllowAny]
     serializer_class = RegistrationSerializer
     throttle_scope = "auth_registration"
 
-    @transaction.atomic
-    def perform_create(self, serializer):
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        # Keep the customer as an unverified pending account if email delivery
+        # fails. OTP creation and invalidation are atomic in the service layer.
         user = serializer.save()
-        issue_registration_otp(user)
+
+        try:
+            issue_registration_otp(user)
+        except Exception:
+            logger.exception(
+                "Registration OTP delivery failed for user ID %s.",
+                user.pk,
+            )
+            return Response(
+                {
+                    "code": "registration_email_delivery_failed",
+                    "detail": (
+                        "Your account was created, but we couldn't send "
+                        "the verification email. Continue to verification "
+                        "and request a new code."
+                    ),
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        data = serializer.data
+        headers = self.get_success_headers(data)
+        return Response(data, status=status.HTTP_201_CREATED, headers=headers)
 
 
 

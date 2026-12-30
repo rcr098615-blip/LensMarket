@@ -420,3 +420,72 @@ class RegistrationEmailRecoveryTests(APITestCase):
         )
         mock_send_email.assert_called_once()
 
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lensmarket-password-reset-failure-tests",
+        }
+    }
+)
+class PasswordResetDeliveryFailureTests(APITestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="password-reset-delivery@example.com",
+            password="Qz!4rT9vL2mP7xK8",
+            phone="+919876543213",
+            email_verified=True,
+        )
+
+    @patch(
+        "authentication.views.issue_password_reset_otp",
+        side_effect=RuntimeError("Brevo unavailable"),
+    )
+    def test_forgot_password_keeps_generic_response_when_email_fails(self, mock_issue):
+        response = self.client.post(
+            reverse("forgot-password"),
+            {"email": self.user.email},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["message"],
+            "If an account exists, password reset instructions will be sent.",
+        )
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=self.user,
+                purpose=AuthOTP.Purpose.PASSWORD_RESET,
+            ).count(),
+            0,
+        )
+        mock_issue.assert_called_once_with(self.user)
+
+    @patch(
+        "authentication.views.issue_password_reset_otp",
+        side_effect=RuntimeError("Brevo unavailable"),
+    )
+    def test_resend_password_reset_keeps_generic_response_when_email_fails(self, mock_issue):
+        response = self.client.post(
+            reverse("resend-password-reset-otp"),
+            {"email": self.user.email},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["message"],
+            "If an eligible account exists, a password reset code will be sent.",
+        )
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=self.user,
+                purpose=AuthOTP.Purpose.PASSWORD_RESET,
+            ).count(),
+            0,
+        )
+        mock_issue.assert_called_once_with(self.user)
+

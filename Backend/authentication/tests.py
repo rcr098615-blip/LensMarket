@@ -17,7 +17,14 @@ from authentication.email_backend import BrevoEmailBackend
 from rest_framework import status
 from rest_framework.test import APITestCase
 from django.core.cache import cache
-from authentication.services import create_otp_record, issue_registration_otp
+from django.contrib.auth.hashers import make_password
+from authentication.services import (
+    OTPEmailDeliveryError,
+    create_otp_record,
+    issue_email_change_otp,
+    issue_registration_otp,
+    verify_otp_code,
+)
 
 class PasswordResetCooldownTests(TestCase):
 
@@ -36,7 +43,7 @@ class PasswordResetCooldownTests(TestCase):
             "email": self.user.email,
         }
 
-    @patch("authentication.services.send_password_reset_email")
+    @patch("authentication.services.send_password_reset_email", return_value=1)
     def test_password_reset_respects_cooldown(self, mock_email):
 
         # First request should create an OTP.
@@ -315,6 +322,175 @@ class AuthenticationThrottleTests(APITestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(third.status_code, 429)
 
+    def test_email_change_request_throttle(self):
+        user = User.objects.create_user(
+            email="email-throttle@example.com",
+            password="TestPassword123!",
+            phone="9000000031",
+            email_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        self.assert_throttled_after_two_requests(
+            reverse("email-change"),
+            {
+                "new_email": "another@example.com",
+                "current_password": "WrongPassword123!",
+            },
+        )
+
+    def test_email_change_verification_throttle(self):
+        user = User.objects.create_user(
+            email="verify-throttle@example.com",
+            password="TestPassword123!",
+            phone="9000000032",
+            email_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        self.assert_throttled_after_two_requests(
+            reverse("verify-email-change"),
+            {
+                "new_email": "another@example.com",
+                "otp_code": "123456",
+            },
+        )
+
+
+class OTPVerificationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="otp-test@example.com",
+            password="TestPassword123!",
+            phone="9000000020",
+            email_verified=False,
+        )
+        self.otp = AuthOTP.objects.create(
+            user=self.user,
+            purpose=AuthOTP.Purpose.REGISTRATION,
+            code_hash=make_password("123456"),
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+
+    def test_correct_otp_is_accepted(self):
+        result = verify_otp_code(
+            self.user,
+            AuthOTP.Purpose.REGISTRATION,
+            "123456",
+        )
+        self.assertTrue(result)
+        self.otp.refresh_from_db()
+        self.assertTrue(self.otp.is_used)
+
+    def test_used_otp_cannot_be_reused(self):
+        first_attempt = verify_otp_code(
+            self.user,
+            AuthOTP.Purpose.REGISTRATION,
+            "123456",
+        )
+        second_attempt = verify_otp_code(
+            self.user,
+            AuthOTP.Purpose.REGISTRATION,
+            "123456",
+        )
+        self.assertTrue(first_attempt)
+        self.assertFalse(second_attempt)
+
+    def test_five_incorrect_attempts_invalidate_otp(self):
+        for _ in range(5):
+            self.assertFalse(
+                verify_otp_code(
+                    self.user,
+                    AuthOTP.Purpose.REGISTRATION,
+                    "999999",
+                )
+            )
+        self.otp.refresh_from_db()
+        self.assertEqual(self.otp.attempts, 5)
+        self.assertTrue(self.otp.is_invalidated)
+
+
+class OTPIssuanceCooldownTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="issuance-test@example.com",
+            password="TestPassword123!",
+            phone="9000000030",
+            email_verified=True,
+        )
+
+    @patch("authentication.services.send_otp_email", return_value=1)
+    def test_registration_otp_respects_cooldown(self, mock_email):
+        self.assertTrue(
+            issue_registration_otp(self.user, enforce_cooldown=True)
+        )
+        self.assertFalse(
+            issue_registration_otp(self.user, enforce_cooldown=True)
+        )
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=self.user,
+                purpose=AuthOTP.Purpose.REGISTRATION,
+            ).count(),
+            1,
+        )
+        mock_email.assert_called_once()
+
+    @patch("authentication.services.send_email_change_otp", return_value=1)
+    def test_email_change_otp_respects_cooldown(self, mock_email):
+        self.assertTrue(
+            issue_email_change_otp(self.user, "new-email@example.com")
+        )
+        self.assertFalse(
+            issue_email_change_otp(self.user, "new-email@example.com")
+        )
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=self.user,
+                purpose=AuthOTP.Purpose.EMAIL_CHANGE,
+            ).count(),
+            1,
+        )
+        mock_email.assert_called_once()
+
+
+class OTPDeliveryFailureTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="delivery-test@example.com",
+            password="TestPassword123!",
+            phone="9000000040",
+            email_verified=True,
+        )
+
+    @patch("authentication.services.send_email_change_otp", return_value=0)
+    def test_email_change_returns_503_and_rolls_back_otp(self, mock_email):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            reverse("email-change"),
+            {
+                "new_email": "new-delivery@example.com",
+                "current_password": "TestPassword123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+        self.assertEqual(
+            AuthOTP.objects.filter(
+                user=self.user,
+                purpose=AuthOTP.Purpose.EMAIL_CHANGE,
+            ).count(),
+            0,
+        )
+        mock_email.assert_called_once()
+
+
 @override_settings(
     CACHES={
         "default": {
@@ -393,7 +569,7 @@ class RegistrationEmailRecoveryTests(APITestCase):
         self.assertFalse(previous_record.is_used)
         self.assertTrue(previous_code)
 
-    @patch("authentication.services.send_otp_email")
+    @patch("authentication.services.send_otp_email", return_value=1)
     def test_pending_account_can_request_a_new_code_after_delivery_failure(self, mock_send_email):
         user = User.objects.create_user(
             email="pending-recovery@example.com",

@@ -33,23 +33,27 @@ if not SECRET_KEY:
 DEBUG = os.getenv("DJANGO_DEBUG", "False").strip().lower() == "true"
 # Cache configuration
 if DEBUG:
-    # Local development cache
+    # Each local development process gets an isolated in-memory cache.
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
             "LOCATION": "lensmarket-local",
         }
     }
-
 else:
-    # Production shared cache using MySQL
+    # Production uses the shared Railway Redis service for throttling.
+    REDIS_URL = os.getenv("REDIS_URL", "").strip()
+    if not REDIS_URL:
+        raise RuntimeError(
+            "REDIS_URL is required when DEBUG is disabled."
+        )
+
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
-            "LOCATION": "lensmarket_cache",
-            "OPTIONS": {
-                "MAX_ENTRIES": 10000,
-            },
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": "lensmarket",
+            "TIMEOUT": 300,
         }
     }
 

@@ -556,7 +556,7 @@ class RegistrationEmailRecoveryTests(APITestCase):
             "authentication.services.send_otp_email",
             side_effect=RuntimeError("Brevo unavailable"),
         ):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(OTPEmailDeliveryError):
                 issue_registration_otp(user)
 
         records = AuthOTP.objects.filter(

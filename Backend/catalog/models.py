@@ -2,7 +2,7 @@ from django.db import models
 from django.core.validators import MinValueValidator
 from decimal import Decimal
 from django.db.models import Q, F
-
+import uuid
 
 
 class Category(models.Model):
@@ -48,6 +48,21 @@ class Product(models.Model):
 
     name = models.CharField(max_length=200)
     brand = models.CharField(max_length=120)
+    # Identifies a product creation request so retries cannot create duplicates.
+    creation_key = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        editable=False,
+    )
+
+    # Detects attempts to reuse a creation key with different product data.
+    creation_payload_hash = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        editable=False,
+    )
     description = models.TextField(blank=True)
 
     highlights = models.JSONField(
@@ -196,6 +211,22 @@ class ProductImage(models.Model):
         blank=True
     )
 
+    # Stable identifier for an individual image upload request.
+    upload_id = models.UUIDField(
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
+    # Fingerprint of the uploaded image and its metadata.
+    # Used to distinguish safe retries from conflicting requests.
+    upload_payload_hash = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
     display_order = models.PositiveSmallIntegerField(
         default=0
     )
@@ -206,6 +237,12 @@ class ProductImage(models.Model):
 
     class Meta:
         ordering = ["display_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "upload_id"],
+                name="uniq_product_image_upload",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.product.name} - Image {self.id}"

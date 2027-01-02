@@ -1,5 +1,4 @@
 from django.utils import timezone
-from rest_framework import generics
 from rest_framework.filters import SearchFilter,OrderingFilter
 from accounts.permissions import IsLensMarketAdmin
 from .models import Category,Product,ProductVariant,ProductImage
@@ -8,12 +7,16 @@ from .pagination import CatalogAdminPagination
 from django.db.models import Count, Sum, Value, IntegerField,Min, Q, Prefetch
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
-from django.db import transaction
+from django.db import transaction,IntegrityError
 from rest_framework.parsers import MultiPartParser, FormParser,JSONParser
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError,APIException
 from rest_framework.permissions import AllowAny
 from decimal import Decimal, InvalidOperation
-
+import hashlib
+import json
+import uuid
+from rest_framework import generics, status
+from rest_framework.response import Response
 
 
 class CategoryListCreateView(generics.ListCreateAPIView):
@@ -230,6 +233,14 @@ class CustomerProductDetailView(generics.RetrieveAPIView):
         )
 
 
+class IdempotencyConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = (
+        "This idempotency key was already used with different product data."
+    )
+    default_code = "idempotency_conflict"
+
+
 class AdminProductListView(generics.ListCreateAPIView):
 
     serializer_class = AdminProductListSerializer
@@ -267,6 +278,93 @@ class AdminProductListView(generics.ListCreateAPIView):
             return AdminProductCreateSerializer
 
         return AdminProductListSerializer
+
+    def create(self, request, *args, **kwargs):
+        # Every creation request must have a valid UUID.
+        raw_key = request.headers.get("Idempotency-Key")
+
+        try:
+            creation_key = uuid.UUID(str(raw_key))
+        except (ValueError, TypeError, AttributeError):
+            raise ValidationError({
+                "Idempotency-Key": "A valid UUID is required."
+            })
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        validated_data = serializer.validated_data
+
+        # Create a stable fingerprint of the validated product data.
+        payload = {
+            "name": validated_data["name"],
+            "brand": validated_data["brand"],
+            "category": validated_data["category"].pk,
+            "description": validated_data.get("description", ""),
+            "highlights": validated_data.get("highlights", []),
+        }
+
+        payload_json = json.dumps(
+            payload,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+        payload_hash = hashlib.sha256(
+            payload_json.encode("utf-8")
+        ).hexdigest()
+
+        # Check whether this request has already created a product.
+        existing = Product.objects.filter(
+            creation_key=creation_key
+        ).first()
+
+        if existing:
+            if existing.creation_payload_hash != payload_hash:
+                raise IdempotencyConflict()
+
+            serializer.instance = existing
+
+            return Response(
+                serializer.data,
+                status=status.HTTP_200_OK,
+            )
+
+        # Create atomically. The unique database constraint handles
+        # simultaneous requests using the same creation key.
+        try:
+            with transaction.atomic():
+                product = serializer.save(
+                    creation_key=creation_key,
+                    creation_payload_hash=payload_hash,
+                )
+
+        except IntegrityError:
+            # Another request may have created this product first.
+            existing = Product.objects.filter(
+                creation_key=creation_key
+            ).first()
+
+            if existing is None:
+                raise
+
+            if existing.creation_payload_hash != payload_hash:
+                raise IdempotencyConflict()
+
+            product = existing
+
+            response_status = status.HTTP_200_OK
+
+        else:
+            response_status = status.HTTP_201_CREATED
+
+        serializer.instance = product
+
+        return Response(
+            serializer.data,
+            status=response_status,
+        )
 
 
 
@@ -391,35 +489,152 @@ class AdminProductImageListCreateView(generics.ListCreateAPIView):
             product=self.get_product()
         )
 
-    def perform_create(self, serializer):
-        with transaction.atomic():
+    @staticmethod
+    def get_upload_payload_hash(
+        uploaded_image,
+        alt_text,
+        display_order,
+        is_primary,
+    ):
+        # First, calculate a SHA-256 hash of the actual image bytes.
+        image_digest = hashlib.sha256()
 
-            product = get_object_or_404(
-                Product.objects.select_for_update().filter(
-                    deleted_at__isnull=True
-                ),
-                pk=self.kwargs["product_pk"]
-            )
+        try:
+            for chunk in uploaded_image.chunks():
+                image_digest.update(chunk)
+        finally:
+            # The serializer needs the file positioned at the beginning.
+            uploaded_image.seek(0)
 
-            has_primary = ProductImage.objects.filter(
-                product=product,
-                is_primary=True
-            ).exists()
+        # Include the metadata so changing it also counts as a
+        # different upload request.
+        payload = {
+            "image_sha256": image_digest.hexdigest(),
+            "alt_text": alt_text,
+            "display_order": int(display_order),
+            "is_primary": bool(is_primary),
+        }
 
-            should_be_primary = (
-                serializer.validated_data.get("is_primary", False)
-                or not has_primary
-            )
+        canonical_payload = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
 
-            if should_be_primary:
-                ProductImage.objects.filter(
+        return hashlib.sha256(
+            canonical_payload.encode("utf-8")
+        ).hexdigest()
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        validated_data = serializer.validated_data
+
+        upload_id = validated_data["upload_id"]
+        uploaded_image = validated_data["image"]
+
+        alt_text = validated_data.get("alt_text", "")
+        display_order = validated_data.get("display_order", 0)
+        requested_primary = validated_data.get("is_primary", False)
+
+        payload_hash = self.get_upload_payload_hash(
+            uploaded_image,
+            alt_text,
+            display_order,
+            requested_primary,
+        )
+
+        product_id = self.kwargs["product_pk"]
+
+        try:
+            with transaction.atomic():
+
+                # Lock the product so simultaneous uploads for this
+                # product cannot process the same upload ID together.
+                product = get_object_or_404(
+                    Product.objects.select_for_update().filter(
+                        deleted_at__isnull=True
+                    ),
+                    pk=product_id,
+                )
+
+                existing_image = ProductImage.objects.filter(
                     product=product,
-                    is_primary=True
-                ).update(is_primary=False)
+                    upload_id=upload_id,
+                ).first()
 
-            serializer.save(
-                product=product,
-                is_primary=should_be_primary
+                # A retry of an existing upload must not create
+                # another image or change its primary status.
+                if existing_image:
+                    if existing_image.upload_payload_hash == payload_hash:
+                        return Response(
+                            self.get_serializer(existing_image).data,
+                            status=status.HTTP_200_OK,
+                        )
+
+                    return Response(
+                        {
+                            "detail": (
+                                "This upload ID was already used "
+                                "with different image data."
+                            )
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                has_primary = ProductImage.objects.filter(
+                    product=product,
+                    is_primary=True,
+                ).exists()
+
+                should_be_primary = (
+                    requested_primary or not has_primary
+                )
+
+                if should_be_primary:
+                    ProductImage.objects.filter(
+                        product=product,
+                        is_primary=True,
+                    ).update(is_primary=False)
+
+                image = serializer.save(
+                    product=product,
+                    is_primary=should_be_primary,
+                    upload_payload_hash=payload_hash,
+                )
+
+                return Response(
+                    self.get_serializer(image).data,
+                    status=status.HTTP_201_CREATED,
+                )
+
+        except IntegrityError:
+            # The unique database constraint is the final safeguard
+            # if another request wins a concurrent insert race.
+            existing_image = ProductImage.objects.filter(
+                product_id=product_id,
+                upload_id=upload_id,
+            ).first()
+
+            if existing_image is None:
+                raise
+
+            if existing_image.upload_payload_hash == payload_hash:
+                return Response(
+                    self.get_serializer(existing_image).data,
+                    status=status.HTTP_200_OK,
+                )
+
+            return Response(
+                {
+                    "detail": (
+                        "This upload ID was already used "
+                        "with different image data."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
             )
 
 

@@ -4,6 +4,7 @@ from orders.views import (
     PlaceOrderView,
     OrderHistoryView,
     OrderDetailView,
+    OrderInvoiceView,
     OrderCancelView,
     AdminOrderListView,
     AdminOrderDetailView,
@@ -29,6 +30,7 @@ urlpatterns = [
     path("admin/items/<int:item_id>/return-receipt/",AdminReturnReceiptView.as_view(),name="admin-return-receipt"),
     path("admin/items/<int:item_id>/refund/",AdminRefundProcessView.as_view(),name="admin-refund-process"),
     path("admin/returns/",AdminReturnRequestListView.as_view(),name="admin-return-list"),
+    path("<int:order_id>/invoice/",OrderInvoiceView.as_view(),name="order-invoice",),
     ]
 
 

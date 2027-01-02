@@ -9,6 +9,7 @@ import {
     getCustomerOrderDetail,
     cancelCustomerOrder,
     requestCustomerReturn,
+    downloadCustomerInvoice,
 } from "../services/orderService";
 
 
@@ -84,6 +85,9 @@ export default function OrderDetailPage() {
     const [returnLoading, setReturnLoading] = useState(false);
     const [returnError, setReturnError] = useState("");
     const [returnSuccess, setReturnSuccess] = useState("");
+
+    const [invoiceLoading, setInvoiceLoading] = useState(false);
+    const [invoiceError, setInvoiceError] = useState("");
 
 
     // Load order details.
@@ -217,6 +221,29 @@ export default function OrderDetailPage() {
     const statusHistory = order?.status_history || [];
 
 
+    const handleDownloadInvoice = async () => {
+    if (!order || invoiceLoading) {
+        return;
+    }
+
+    try {
+        setInvoiceLoading(true);
+        setInvoiceError("");
+
+        await downloadCustomerInvoice(
+            apiFetch,
+            order.id,
+            order.order_number
+        );
+
+    } catch (err) {
+        setInvoiceError(err.message);
+
+    } finally {
+        setInvoiceLoading(false);
+    }
+    };
+
     return (
         <>
             <SiteHeader />
@@ -297,11 +324,36 @@ export default function OrderDetailPage() {
                                     </div>
 
 
-                                    <span
-                                        className={`rounded-full border px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(order.status)}`}
-                                    >
-                                        {formatStatus(order.status)}
-                                    </span>
+                                    <div className="flex flex-col items-start gap-3 sm:items-end">
+
+    <span
+        className={`rounded-full border px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(order.status)}`}
+    >
+        {formatStatus(order.status)}
+    </span>
+
+    <button
+        type="button"
+        onClick={handleDownloadInvoice}
+        disabled={invoiceLoading}
+        aria-busy={invoiceLoading}
+        className="rounded-lg border border-sky-400/40 px-5 py-2.5 text-sm font-semibold text-sky-300 transition hover:bg-sky-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+        {invoiceLoading
+            ? "Preparing invoice..."
+            : "↓ Download invoice (PDF)"}
+    </button>
+
+</div>
+
+{invoiceError && (
+    <p
+        role="alert"
+        className="mt-4 text-sm text-red-300"
+    >
+        {invoiceError}
+    </p>
+)}
 
                                 </div>
 

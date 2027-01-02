@@ -43,7 +43,10 @@ from orders.email_service import (
     send_order_status_email,
 )
 
+from django.http import FileResponse
+from django.shortcuts import get_object_or_404
 
+from orders.invoice import generate_order_invoice_pdf
 
 
 
@@ -353,6 +356,39 @@ class OrderDetailView(APIView):
         serializer = OrderDetailSerializer(order)
 
         return Response(serializer.data)
+
+
+class OrderInvoiceView(APIView):
+    permission_classes = [IsActiveCustomer]
+
+    def get(self, request, order_id):
+
+        # Only retrieve an order owned by the authenticated customer.
+        order = get_object_or_404(
+            Order.objects.select_related("user").prefetch_related("items"),
+            pk=order_id,
+            user=request.user,
+        )
+
+        # Generate the invoice in memory.
+        pdf_buffer = generate_order_invoice_pdf(order)
+
+        filename = (
+            f"LensMarket-Invoice-{order.order_number}.pdf"
+        )
+
+        response = FileResponse(
+            pdf_buffer,
+            as_attachment=True,
+            filename=filename,
+            content_type="application/pdf",
+        )
+
+        # Prevent private invoices from being cached publicly.
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+
+        return response
 
     
 class OrderCancelView(APIView):

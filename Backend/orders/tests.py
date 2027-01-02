@@ -1101,3 +1101,133 @@ class AdminRefundProcessTests(APITestCase):
             ).exists()
         )
 
+
+class OrderInvoiceDownloadTests(APITestCase):
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            email="invoice-customer@example.com",
+            password="TestPassword123",
+            phone="9000000070",
+        )
+
+        self.other_customer = User.objects.create_user(
+            email="invoice-other@example.com",
+            password="TestPassword123",
+            phone="9000000071",
+        )
+
+        self.category = Category.objects.create(
+            name="Invoice Test Cameras"
+        )
+
+        self.product = Product.objects.create(
+            category=self.category,
+            name="Invoice Test Camera",
+            brand="LensMarket Test",
+            is_published=True,
+        )
+
+        self.variant = ProductVariant.objects.create(
+            product=self.product,
+            name="Body Only",
+            sku="INVOICE-TEST-001",
+            price=Decimal("200.00"),
+            stock=5,
+        )
+
+        self.order = Order.objects.create(
+            user=self.customer,
+            payment_method=Order.PaymentMethod.COD,
+            payment_status=Order.PaymentStatus.PENDING,
+            recipient_name="Invoice Test Customer",
+            phone="9000000070",
+            address_line1="12 Test Road",
+            address_line2="Apartment 4B",
+            area="Test Area",
+            landmark="Near Test Park",
+            city="Kochi",
+            district="Ernakulam",
+            state="Kerala",
+            postal_code="682001",
+            subtotal=Decimal("200.00"),
+            discount_amount=Decimal("10.00"),
+            shipping_fee=Decimal("0.00"),
+            total_amount=Decimal("190.00"),
+        )
+
+        self.order_item = OrderItem.objects.create(
+            order=self.order,
+            variant=self.variant,
+            product_name=self.product.name,
+            brand=self.product.brand,
+            variant_name=self.variant.name,
+            sku=self.variant.sku,
+            condition="new",
+            condition_grade="A",
+            unit_price=Decimal("200.00"),
+            quantity=1,
+        )
+
+        self.url = reverse(
+            "order-invoice",
+            kwargs={"order_id": self.order.id},
+        )
+
+        self.client.force_authenticate(user=self.customer)
+
+    def test_customer_can_download_own_invoice(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.assertEqual(
+            response["Content-Type"],
+            "application/pdf",
+        )
+
+        self.assertIn(
+            "attachment",
+            response["Content-Disposition"],
+        )
+
+        self.assertIn(
+            str(self.order.order_number),
+            response["Content-Disposition"],
+        )
+
+        self.assertEqual(
+            response["Cache-Control"],
+            "private, no-store",
+        )
+
+        pdf_content = b"".join(response.streaming_content)
+
+        self.assertTrue(pdf_content.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf_content), 500)
+
+    def test_unauthenticated_user_cannot_download_invoice(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.get(self.url)
+
+        self.assertIn(
+            response.status_code,
+            [
+                status.HTTP_401_UNAUTHORIZED,
+                status.HTTP_403_FORBIDDEN,
+            ],
+        )
+
+    def test_other_customer_cannot_download_invoice(self):
+        self.client.force_authenticate(user=self.other_customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

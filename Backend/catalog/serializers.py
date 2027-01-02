@@ -344,12 +344,18 @@ class AdminProductVariantSerializer(serializers.ModelSerializer):
 
 class AdminProductImageSerializer(serializers.ModelSerializer):
 
+    upload_id = serializers.UUIDField(
+        write_only=True,
+        required=False,
+    )
+
     class Meta:
         model = ProductImage
 
         fields = [
             "id",
             "image",
+            "upload_id",
             "alt_text",
             "display_order",
             "is_primary",
@@ -360,3 +366,19 @@ class AdminProductImageSerializer(serializers.ModelSerializer):
             "id",
             "created_at",
         ]
+
+    def validate(self, attrs):
+
+        # Every new image upload must have a stable identifier.
+        if self.instance is None and "upload_id" not in attrs:
+            raise serializers.ValidationError({
+                "upload_id": "An upload ID is required."
+            })
+
+        # An existing image's upload ID must never be changed.
+        if self.instance is not None and "upload_id" in attrs:
+            raise serializers.ValidationError({
+                "upload_id": "Upload ID cannot be changed."
+            })
+
+        return attrs
